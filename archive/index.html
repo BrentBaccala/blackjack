@@ -1,0 +1,108 @@
+<!DOCTYPE HTML SYSTEM "html.dtd">
+<HTML>
+<HEAD>
+<TITLE>Blackjack Parameter Check</TITLE>
+</HEAD>
+<BODY>
+<!-- <body bgcolor=#5F9F9F text=#ffffff link=#23238E alink=#ffffff 
+vlink=#9F5F9F> -->
+
+<CENTER><FONT SIZE=+2>F</FONT>ree<FONT SIZE=+2>S</FONT>oft
+	<FONT SIZE=+2>B</FONT>lackjack
+</CENTER>
+
+<FORM METHOD="POST" ACTION="start_bj.cgi">
+<P>Choose your Game Parameters</P>
+<hr>
+
+<TABLE>
+<TR>
+<TD> <B>Game Type</B>
+<TD COLSPAN=2> <SELECT NAME="game_type">
+<OPTION> Standard
+<OPTION> Basic Strategy
+<OPTION> Card Counting
+<!-- <OPTION> Nigger Rules -->
+</SELECT>
+
+<TR>
+
+<TD> <B>Number of players</B>
+<TD ALIGN=CENTER COLSPAN=2> <INPUT TYPE="radio" NAME="num_players" VALUE="1" CHECKED > One
+<!-- <INPUT TYPE="radio" NAME="num_players" VALUE="2" > Two
+<INPUT TYPE="radio" NAME="num_players" VALUE="3" > Three
+<INPUT TYPE="radio" NAME="num_players" VALUE="4" > Four -->
+
+<TR>
+<TD> <B>Number of Decks</B>
+<TD ALIGN=CENTER COLSPAN=2> <!-- <INPUT TYPE="radio" NAME="num_decks" VALUE="1" > One
+<INPUT TYPE="radio" NAME="num_decks" VALUE="2" > Two
+<INPUT TYPE="radio" NAME="num_decks" VALUE="3" > Three
+<INPUT TYPE="radio" NAME="num_decks" VALUE="4" > Four
+<INPUT TYPE="radio" NAME="num_decks" VALUE="5" > Five -->
+<INPUT TYPE="radio" NAME="num_decks" VALUE="6" CHECKED > Six
+
+<TR>
+<TD> <B>Bankroll</B>
+<TD ALIGN=CENTER COLSPAN=2> <INPUT ALIGN=CENTER NAME="balance" VALUE="100" SIZE="10"> 
+
+<TR>
+<TD> <B>Inital Bet</B>
+<TD ALIGN=CENTER COLSPAN=2> <INPUT ALIGN=CENTER NAME="bet" VALUE="10" SIZE="10">
+
+<TR>
+<TD> <B>GIF Size</B>
+<TD> <INPUT TYPE="radio" NAME="gif_size" VALUE="small" CHECKED>Medium
+<TD ALIGN=CENTER> <IMG SRC="images/AS.gif">
+<TD ALIGN=CENTER> <IMG SRC="images/black5.gif">
+
+<!--
+
+<TR> <TD>
+<TD> <INPUT TYPE="radio" NAME="gif_size" VALUE="medium"> Medium
+<TD ALIGN=CENTER> <IMG SRC="images/AS.gif" WIDTH=72 HEIGHT=99>
+<TD ALIGN=CENTER> <IMG SRC="black5.gif" WIDTH=117 HEIGHT=105>
+
+<TR> <TD>
+<TD> <INPUT TYPE="radio" NAME="gif_size" VALUE="large"> Large
+<TD ALIGN=CENTER> <IMG SRC="images/AS.gif" WIDTH=96 HEIGHT=132>
+<TD ALIGN=CENTER> <IMG SRC="black5.gif" WIDTH=156 HEIGHT=140>
+
+-->
+
+</TABLE>
+
+
+<!-- playbj <seq #> <options> <bet> <balance> -->
+
+<INPUT TYPE="submit" VALUE="Play BLACKJACK">
+<!-- <INPUT TYPE="reset" VALUE="Smoke DUKES!"> -->
+</FORM>
+
+<HR>
+
+<P>
+FreeSoft's <A HREF="blackjack.tgz">blackjack engine</A> is based on the
+<A HREF="http://ua.com/blackjack">Universal Access Blackjack Engine</A>
+written by <A HREF="mailto:hqm@ua.com">Henry Minsky</A>.
+FreeSoft enhancements by
+<A HREF="mailto:baccala@FreeSoft.org">Brent Baccala</A> and
+<A HREF="mailto:kyle@FreeSoft.org">Kyle Hourihan</A>.
+<P>
+FreeSoft house rules:
+<UL>
+<LI>Dealer stands on soft 17
+<LI>Split any pair
+<LI>Double any two cards, except blackjack
+<LI>Resplit any pair but aces
+<LI>Double after splits
+<LI>Surrender allowed
+</UL>
+
+<HR>
+
+<A HREF=".."><IMG SRC ="../graphics/home.gif"> FreeSoft Home Page</A><br>
+
+</BODY>
+</HTML>
+

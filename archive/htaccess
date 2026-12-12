@@ -1,0 +1,6 @@
+<Files "*.tgz">
+ForceType application/x-tar
+</Files>
+
+Options +ExecCGI
+AddHandler cgi-script cgi
