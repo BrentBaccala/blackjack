@@ -7,6 +7,7 @@
   const DECKS = Math.max(1, Math.min(8, parseInt(params.get('decks'), 10) || 1));
   const H17 = params.get('h17') === '1';
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
+  const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
 
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
   const SUITS = ['S', 'H', 'D', 'C'];
@@ -353,7 +354,7 @@
       h.result = res;
     }
     render();
-    askCount('seen');
+    askCount(TRACK_SEEN ? 'seen' : 'rc');
   }
 
   // ---------- count quiz ----------
@@ -413,7 +414,7 @@
       '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + ' hands, ' +
       S.seen + ' cards seen. Final running count ' + fmtSigned(S.rc) + '.</p>' +
       '<table><thead><tr><th></th><th>✓</th><th>✗</th><th></th></tr></thead><tbody>' +
-      row('Cards seen', S.stats.seen) +
+      (TRACK_SEEN ? row('Cards seen', S.stats.seen) : '') +
       row('Running count', S.stats.rc) +
       (BS_FEEDBACK ? row('Strategy', S.stats.bs) : '') +
       '</tbody></table>';

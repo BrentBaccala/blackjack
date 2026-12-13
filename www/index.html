@@ -12,7 +12,7 @@
 <main class="launch-panel">
   <h1>Blackjack Trainer</h1>
   <p class="sub">Play through a shoe. After each hand you'll be asked how many
-  cards you've seen and the Hi-Lo running count.</p>
+  cards you've seen (the total count) and the Hi-Lo running count.</p>
 
   <form id="settings" action="play.html" method="get">
     <fieldset>
@@ -30,6 +30,8 @@
       <legend>Options</legend>
       <label class="check"><input type="checkbox" name="h17" value="1">
         <span>Dealer hits soft 17</span></label>
+      <label class="check"><input type="checkbox" name="seen" value="1" checked>
+        <span>Track total count</span></label>
       <label class="check"><input type="checkbox" name="bs" value="1" checked>
         <span>Basic-strategy feedback</span></label>
     </fieldset>
@@ -60,12 +62,12 @@
   if (saved) {
     const r = form.querySelector('input[name=decks][value="' + saved.decks + '"]');
     if (r) r.checked = true;
-    for (const k of ['h17', 'bs'])
+    for (const k of ['h17', 'seen', 'bs'])
       if (k in saved) form.elements[k].checked = !!saved[k];
   }
   form.addEventListener('submit', function () {
     const s = { decks: form.elements.decks.value };
-    for (const k of ['h17', 'bs']) s[k] = form.elements[k].checked;
+    for (const k of ['h17', 'seen', 'bs']) s[k] = form.elements[k].checked;
     try { localStorage.setItem('bj-settings', JSON.stringify(s)); } catch (e) {}
   });
 })();
