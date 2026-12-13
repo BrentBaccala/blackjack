@@ -1,0 +1,52 @@
+# Card Counting Trainer
+
+A mobile-first blackjack trainer for Hi-Lo card counting. There is no betting.
+After each hand it quizzes you on the number of cards seen and the running count,
+and it grades every playing decision against basic strategy.
+
+The app is plain static HTML/CSS/JS in `www/`, with no build step:
+
+| File | Purpose |
+|------|---------|
+| `www/index.html` | Launch page: decks (1/2/4/6/8), dealer hits soft 17, basic-strategy feedback, show hand totals. Settings are remembered in `localStorage`. |
+| `www/play.html`  | The table. Settings arrive in the query string (`?decks=1&h17=1&bs=1&totals=1`). |
+| `www/game.js`    | Shoe, dealing, the hand flow, the count quizzes and the summary. |
+| `www/strategy.js`| Basic-strategy tables (1 deck / 2 decks / 4+ decks, S17 or H17, DAS). Works in the browser (`window.BJ`) and in node (`require`). |
+| `www/style.css`  | Styles. Cards are drawn with CSS, so no images are needed. |
+
+`archive/` holds the 1990s Freesoft Casino (C CGI). It is kept for reference only and the app doesn't use it.
+
+## Deploy
+
+```
+sudo ln -s ~/blackjack/www /var/www/html/blackjack
+```
+
+Then browse to `http://<host>/blackjack/`.
+
+## Rules implemented
+
+- Deal order: player, dealer up card, player, dealer hole card.
+- The dealer peeks with an A or a ten-value card up. If the dealer has blackjack, it's turned over and the hand ends.
+  If the player has a natural, the hand ends at once and the hole card is turned over.
+- If you bust (all hands, after splits), the hole card is turned over but the dealer doesn't draw.
+- Double on any first two cards, including after a split. Split up to 4 hands. Split aces get one card each and can't be re-split.
+- No surrender, no insurance.
+
+## Counting
+
+- A card counts when it becomes face up. The hole card counts when it's revealed.
+- Hi-Lo: 2–6 = +1, 7–9 = 0, T/J/Q/K/A = −1.
+- Each quiz offers 5 consecutive numbers with the correct answer in a random slot.
+  For the cards-seen quiz the range never goes below 0.
+- When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
+  After that hand's quizzes the session ends with a summary.
+
+## Basic strategy
+
+The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
+`describe()` in `game.js` produces the text shown with each mistake, e.g. "hard 12 vs 3" or "pair of 8s vs 10".
+
+## Debugging
+
+`window.__bj` exposes the game state (e.g. `__bj.seen`, `__bj.rc`) in the browser console.
