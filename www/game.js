@@ -66,8 +66,7 @@
     hands: [],              // player hands
     active: 0,
     busy: false,
-    handMistakes: [],
-    handCorrect: null,
+    log: [],                // feedback history: {ok, text} or {hand: n}
     stats: { seen: [0, 0], rc: [0, 0], bs: [0, 0] },   // [right, wrong]
     mistakes: [],
   };
@@ -157,23 +156,26 @@
     renderFeedback();
   }
 
+  // Feedback history.  Newest entries sit at the bottom, next to the buttons;
+  // the oldest scroll off the top once the area under the cards is full.
+  function addLog(ok, text) {
+    S.log.push({ ok: ok, text: text });
+    if (S.log.length > 60) S.log.splice(0, S.log.length - 60);
+    renderFeedback();
+  }
+
   function renderFeedback() {
-    const fb = $('feedback');
-    fb.replaceChildren();
-    if (!BS_FEEDBACK) return;
-    if (S.handMistakes.length) {
-      for (const m of S.handMistakes) {
-        const d = document.createElement('div');
-        d.className = 'fb bad';
-        d.textContent = '✗ ' + m;
-        fb.appendChild(d);
-      }
-    } else if (S.handCorrect) {
+    $('feedback').replaceChildren(...S.log.map(e => {
       const d = document.createElement('div');
-      d.className = 'fb good';
-      d.textContent = '✓ ' + S.handCorrect;
-      fb.appendChild(d);
-    }
+      if (e.hand) {
+        d.className = 'fb sep';
+        d.textContent = 'Hand ' + e.hand;
+      } else {
+        d.className = 'fb ' + (e.ok ? 'good' : 'bad');
+        d.textContent = (e.ok ? '\u2713 ' : '\u2717 ') + e.text;
+      }
+      return d;
+    }));
   }
 
   function setControls(buttons, opts) {
@@ -206,8 +208,7 @@
     S.dealer = [];
     S.hands = [];
     S.active = 0;
-    S.handMistakes = [];
-    S.handCorrect = null;
+    S.log.push({ hand: S.handNo });
     const hand = { cards: [], doubled: false, done: false, fromSplit: false, splitAces: false, result: null };
     S.hands.push(hand);
     setControls([]);
@@ -273,13 +274,12 @@
     const situation = describe(h);
     if (a === want) {
       S.stats.bs[0]++;
-      S.handCorrect = ACTION_NAME[a] + ' (' + situation + ')';
     } else {
       S.stats.bs[1]++;
-      const msg = 'You ' + ACTION_PAST[a] + ' on ' + situation + '; basic strategy: ' + ACTION_NAME[want];
-      S.handMistakes.push(msg);
-      S.mistakes.push('Hand ' + S.handNo + ': ' + msg);
+      S.mistakes.push('Hand ' + S.handNo + ': You ' + ACTION_PAST[a] + ' on ' + situation +
+                      '; basic strategy: ' + ACTION_NAME[want]);
     }
+    if (BS_FEEDBACK) addLog(a === want, ACTION_NAME[a]);
     setControls([]);
 
     if (a === 'S') {
@@ -391,6 +391,7 @@
         answered = true;
         const ok = v === correct;
         S.stats[kind][ok ? 0 : 1]++;
+        addLog(ok, (kind === 'seen' ? 'Cards seen: ' : 'Count: ') + fmt(correct));
         el.classList.add(ok ? 'right' : 'wrong');
         if (!ok) {
           for (const b of row.children)

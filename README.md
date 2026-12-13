@@ -45,7 +45,7 @@ Then browse to `http://<host>/blackjack/`.
 ## Basic strategy
 
 The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
-`describe()` in `game.js` produces the text shown with each mistake, e.g. "hard 12 vs 3" or "pair of 8s vs 10".
+During play the history under the cards shows only ✓/✗ and the action taken, plus the correct value for each count question. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
 
 ## Debugging
 

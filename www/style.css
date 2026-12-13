@@ -76,7 +76,7 @@ body.table { overflow: hidden; }
 .topbar a { color: var(--ink); text-decoration: none; }
 
 .area { padding: 4px 0 8px; }
-#player-area { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#player-area { flex: none; }
 .label { font-weight: 600; margin-bottom: 6px; }
 .total { font-weight: 400; opacity: .9; margin-left: 6px; }
 
@@ -133,11 +133,19 @@ body.table { overflow: hidden; }
   to   { transform: none; opacity: 1; }
 }
 
-/* strategy feedback */
-#feedback { min-height: 1.6em; padding: 2px 0; }
-.fb { padding: 6px 10px; border-radius: 8px; margin: 3px 0; font-size: .95rem; line-height: 1.3; }
-.fb.good { background: rgba(46,204,113,.18); color: #b6f5cf; }
-.fb.bad { background: rgba(255,92,92,.22); color: #ffd0d0; font-weight: 600; }
+/* feedback history: fills the space under the cards, newest at the bottom */
+#feedback {
+  flex: 1; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 2px 0;
+}
+.fb { flex: none; padding: 2px 4px; font-size: 1rem; line-height: 1.3; font-weight: 600; }
+.fb.good { color: #9ff0c0; }
+.fb.bad { color: #ff7b7b; }
+.fb.sep {
+  font-size: .75rem; font-weight: 400; opacity: .55;
+  border-top: 1px solid rgba(255,255,255,.2); margin-top: 4px; padding-top: 3px;
+}
 
 /* controls */
 #controls {
