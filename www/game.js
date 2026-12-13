@@ -391,7 +391,10 @@
         answered = true;
         const ok = v === correct;
         S.stats[kind][ok ? 0 : 1]++;
-        addLog(ok, (kind === 'seen' ? 'Cards seen: ' : 'Count: ') + fmt(correct));
+        // Correct: just the label (the player must keep the number in their head).
+        // Wrong: show what the value should have been.
+        const label = kind === 'seen' ? 'Cards seen' : 'Count';
+        addLog(ok, ok ? label : label + ': ' + fmt(correct));
         el.classList.add(ok ? 'right' : 'wrong');
         if (!ok) {
           for (const b of row.children)
@@ -402,16 +405,8 @@
         mark.textContent = ok ? '✓' : '✗';
         $('controls').querySelector('.prompt').appendChild(mark);
         const next = () => (kind === 'seen' ? askCount('rc') : endOfHand());
-        if (ok) {
-          setTimeout(next, 700);
-        } else {
-          const cont = document.createElement('button');
-          cont.type = 'button';
-          cont.className = 'continue';
-          cont.textContent = 'Continue';
-          cont.addEventListener('click', next);
-          $('controls').appendChild(cont);
-        }
+        // Wrong answers linger a little longer so the outlined correct button is seen.
+        setTimeout(next, ok ? 700 : 1300);
       },
     })), { prompt: prompt, cls: 'quiz' });
   }

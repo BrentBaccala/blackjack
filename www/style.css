@@ -164,18 +164,17 @@ body.table { overflow: hidden; }
 .btnrow.n3 { grid-template-columns: repeat(3, 1fr); }
 .btnrow.n4 { grid-template-columns: repeat(2, 1fr); }
 .btnrow.n5 { grid-template-columns: repeat(5, 1fr); }
-.btnrow button, button.continue {
+.btnrow button {
   min-height: 60px; border: 0; border-radius: 12px;
   background: var(--ink); color: #1a1a1a;
   font-size: 1.25rem; font-weight: 700;
   box-shadow: 0 3px 0 rgba(0,0,0,.35);
 }
-.btnrow button:active, button.continue:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.btnrow button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.35); }
 .btnrow button.num { font-size: 1.35rem; padding: 0; }
 .btnrow button.right { background: var(--good); color: #fff; }
 .btnrow button.wrong { background: var(--bad); color: #fff; }
 .btnrow button.answer { outline: 4px solid var(--good); outline-offset: -4px; }
-button.continue { width: 100%; margin-top: 10px; background: var(--gold); }
 
 /* summary */
 .summary { padding: 20px 6px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; height: 100%; }
