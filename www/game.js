@@ -94,11 +94,16 @@
   }
 
   // ---------- rendering ----------
+  // Only a card's first appearance (or the hole card's flip) animates;
+  // later re-renders of the same card are static so nothing flickers.
   function cardEl(c) {
     const el = document.createElement('div');
-    if (c.down) { el.className = 'card back'; return el; }
+    const face = c.down ? 'down' : 'up';
+    const fresh = c.shown !== face;
+    c.shown = face;
+    if (c.down) { el.className = 'card back' + (fresh ? ' fresh' : ''); return el; }
     const red = c.suit === 'H' || c.suit === 'D';
-    el.className = 'card ' + (red ? 'red' : 'black');
+    el.className = 'card ' + (red ? 'red' : 'black') + (fresh ? ' fresh' : '');
     const g = SUIT_GLYPH[c.suit];
     el.innerHTML =
       '<span class="corner tl">' + rankLabel(c.rank) + '<br>' + g + '</span>' +

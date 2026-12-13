@@ -106,8 +106,8 @@ body.table { overflow: hidden; }
   background: #fff;
   box-shadow: 0 2px 4px rgba(0,0,0,.4);
   font-family: Georgia, "Times New Roman", serif;
-  animation: dealin .18s ease-out;
 }
+.card.fresh { animation: dealin .18s ease-out; }
 .card.red { color: #c8102e; }
 .card.black { color: #111; }
 .card .corner {
