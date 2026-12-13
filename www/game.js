@@ -7,7 +7,6 @@
   const DECKS = Math.max(1, Math.min(8, parseInt(params.get('decks'), 10) || 1));
   const H17 = params.get('h17') === '1';
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
-  const SHOW_TOTALS = params.has('decks') ? params.get('totals') === '1' : true;
 
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
   const SUITS = ['S', 'H', 'D', 'C'];
@@ -111,22 +110,12 @@
     return el;
   }
 
-  function totalText(cards) {
-    const vis = cards.filter(c => !c.down);
-    if (!vis.length) return '';
-    const t = handTotal(vis);
-    if (vis.length === 2 && cards.length === 2 && t.total === 21 && !cards.splitHand) return 'Blackjack';
-    if (t.total > 21) return t.total + ' bust';
-    return (t.soft && t.total < 21 ? 'soft ' : '') + t.total;
-  }
-
   function render() {
     $('handno').textContent = S.handNo ? 'Hand ' + S.handNo : '';
 
     const dh = $('dealer-hand');
     dh.replaceChildren(...S.dealer.map(cardEl));
     dh.classList.toggle('long', S.dealer.length > 4);
-    $('dealer-total').textContent = SHOW_TOTALS ? totalText(S.dealer) : '';
 
     const ph = $('player-hands');
     ph.classList.toggle('multi', S.hands.length > 1);
@@ -140,8 +129,7 @@
       cards.replaceChildren(...h.cards.map(cardEl));
       const lab = document.createElement('div');
       lab.className = 'hlabel';
-      let txt = SHOW_TOTALS ? totalText(Object.assign(h.cards.slice(), { splitHand: h.fromSplit })) : '';
-      if (h.doubled) txt += (txt ? ' · ' : '') + 'doubled';
+      const txt = h.doubled ? 'doubled' : '';
       lab.textContent = txt;
       if (h.result) {
         const r = document.createElement('span');
@@ -383,7 +371,7 @@
     const prompt = kind === 'seen' ? 'Cards seen so far?' : 'Running count?';
     let answered = false;
 
-    const row = setControls(vals.map(v => ({
+    setControls(vals.map(v => ({
       label: fmt(v),
       cls: 'num',
       onClick: (el) => {
@@ -396,17 +384,12 @@
         const label = kind === 'seen' ? 'Cards seen' : 'Count';
         addLog(ok, ok ? label : label + ': ' + fmt(correct));
         el.classList.add(ok ? 'right' : 'wrong');
-        if (!ok) {
-          for (const b of row.children)
-            if (b.textContent === fmt(correct)) b.classList.add('answer');
-        }
         const mark = document.createElement('div');
         mark.className = 'mark ' + (ok ? 'good' : 'bad');
         mark.textContent = ok ? '✓' : '✗';
         $('controls').querySelector('.prompt').appendChild(mark);
         const next = () => (kind === 'seen' ? askCount('rc') : endOfHand());
-        // Wrong answers linger a little longer so the outlined correct button is seen.
-        setTimeout(next, ok ? 700 : 1300);
+        setTimeout(next, 700);
       },
     })), { prompt: prompt, cls: 'quiz' });
   }

@@ -78,7 +78,6 @@ body.table { overflow: hidden; }
 .area { padding: 4px 0 8px; }
 #player-area { flex: none; }
 .label { font-weight: 600; margin-bottom: 6px; }
-.total { font-weight: 400; opacity: .9; margin-left: 6px; }
 
 .hand { display: flex; min-height: calc(var(--cw) * 1.4); }
 .hand .card + .card { margin-left: calc(var(--cw) * -0.5); }
@@ -174,7 +173,6 @@ body.table { overflow: hidden; }
 .btnrow button.num { font-size: 1.35rem; padding: 0; }
 .btnrow button.right { background: var(--good); color: #fff; }
 .btnrow button.wrong { background: var(--bad); color: #fff; }
-.btnrow button.answer { outline: 4px solid var(--good); outline-offset: -4px; }
 
 /* summary */
 .summary { padding: 20px 6px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; height: 100%; }
