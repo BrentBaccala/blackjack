@@ -267,7 +267,8 @@
       S.mistakes.push('Hand ' + S.handNo + ': You ' + ACTION_PAST[a] + ' on ' + situation +
                       '; basic strategy: ' + ACTION_NAME[want]);
     }
-    if (BS_FEEDBACK) addLog(a === want, ACTION_NAME[a]);
+    if (BS_FEEDBACK) addLog(a === want, a === want ? ACTION_NAME[a]
+                                     : ACTION_NAME[a] + '; should have ' + ACTION_NAME[want]);
     setControls([]);
 
     if (a === 'S') {

@@ -45,7 +45,7 @@ Then browse to `http://<host>/blackjack/`.
 ## Basic strategy
 
 The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
-During play the history under the cards shows only ✓/✗ and the action taken, count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
+During play the history under the cards shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
 
 ## Debugging
 
