@@ -15,7 +15,7 @@
   const ACTION_NAME = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
   const ACTION_PAST = { H: 'hit', S: 'stood', D: 'doubled', P: 'split' };
 
-  const { basicStrategy, handTotal, cardValue } = window.BJ;
+  const { basicStrategy, handTotal, cardValue, isPair } = window.BJ;
 
   // ---------- helpers ----------
   function randInt(n) {            // uniform 0..n-1
@@ -225,8 +225,7 @@
 
   function canDouble(h) { return h.cards.length === 2 && !h.splitAces; }
   function canSplit(h) {
-    return h.cards.length === 2 && !h.splitAces && S.hands.length < 4 &&
-           cardValue(h.cards[0].rank) === cardValue(h.cards[1].rank);
+    return !h.splitAces && S.hands.length < 4 && isPair(h.cards);
   }
 
   function promptAction() {
@@ -244,7 +243,7 @@
   function describe(h) {
     const up = upLabel(S.dealer[0].rank);
     const c = h.cards;
-    if (c.length === 2 && cardValue(c[0].rank) === cardValue(c[1].rank) && canSplit(h)) {
+    if (canSplit(h)) {
       const v = cardValue(c[0].rank);
       const nm = v === 11 ? 'Aces' : v === 10 ? '10s' : v + 's';
       return 'pair of ' + nm + ' vs ' + up;

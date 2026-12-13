@@ -88,14 +88,18 @@
     return { total: total, soft: aces > 0 };
   }
 
+  // A splittable pair: exactly two cards of the same rank (K-K yes, K-Q no).
+  function isPair(cards) {
+    return cards.length === 2 && cards[0].rank === cards[1].rank;
+  }
+
   // cards: array of {rank}; upRank: dealer up card rank.
   // opts: {decks, h17, canDouble, canSplit}
   function basicStrategy(cards, upRank, opts) {
     const up = cardValue(upRank);
     const dc = deckClass(opts.decks);
     let code = null;
-    if (opts.canSplit && cards.length === 2 &&
-        cardValue(cards[0].rank) === cardValue(cards[1].rank)) {
+    if (opts.canSplit && isPair(cards)) {
       code = pairAction(cardValue(cards[0].rank), up, dc);
     }
     if (!code) {
@@ -108,7 +112,7 @@
     return code;
   }
 
-  const api = { basicStrategy, handTotal, cardValue };
+  const api = { basicStrategy, handTotal, cardValue, isPair };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BJ = api;
 })(this);

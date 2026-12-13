@@ -30,7 +30,7 @@ Then browse to `http://<host>/blackjack/`.
 - The dealer peeks with an A or a ten-value card up. If the dealer has blackjack, it's turned over and the hand ends.
   If the player has a natural, the hand ends at once and the hole card is turned over.
 - If you bust (all hands, after splits), the hole card is turned over but the dealer doesn't draw.
-- Double on any first two cards, including after a split. Split up to 4 hands. Split aces get one card each and can't be re-split.
+- Double on any first two cards, including after a split. Split only same-rank pairs (K-K yes, K-Q no), up to 4 hands. Split aces get one card each and can't be re-split.
 - No surrender, no insurance.
 
 ## Counting
@@ -46,6 +46,14 @@ Then browse to `http://<host>/blackjack/`.
 
 The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
 During play the history under the cards shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
+
+## Tests
+
+```
+cd ~/blackjack && node --test
+```
+
+`test/strategy.test.js` covers the pair rule and spot-checks the basic-strategy tables.
 
 ## Debugging
 
