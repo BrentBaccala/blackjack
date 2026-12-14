@@ -39,6 +39,8 @@
     <button type="submit" class="big">Deal</button>
   </form>
 
+  <p class="launch-links"><a id="chartlink" href="chart.html">Basic strategy chart</a></p>
+
   <details class="rules">
     <summary>Rules &amp; counting</summary>
     <ul>
@@ -65,6 +67,13 @@
     for (const k of ['h17', 'seen', 'bs'])
       if (k in saved) form.elements[k].checked = !!saved[k];
   }
+  const link = document.getElementById('chartlink');
+  function syncLink() {
+    link.href = 'chart.html?decks=' + form.elements.decks.value +
+      (form.elements.h17.checked ? '&h17=1' : '');
+  }
+  form.addEventListener('change', syncLink);
+  syncLink();
   form.addEventListener('submit', function () {
     const s = { decks: form.elements.decks.value };
     for (const k of ['h17', 'seen', 'bs']) s[k] = form.elements[k].checked;

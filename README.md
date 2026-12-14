@@ -10,6 +10,7 @@ The app is plain static HTML/CSS/JS in `www/`, with no build step:
 |------|---------|
 | `www/index.html` | Launch page: decks (1/2/4/6/8), dealer hits soft 17, track total count (the cards-seen quiz), basic-strategy feedback. Settings are remembered in `localStorage`. |
 | `www/play.html`  | The table. Settings arrive in the query string (`?decks=1&h17=1&seen=1&bs=1`). |
+| `www/chart.html` | Basic-strategy chart (H/S/DD/SP grid) for 1, 2 or 4+ decks and S17/H17, generated at load time from `basicStrategy()` in `strategy.js`, the same function the trainer grades against. Linked from the launch page with the current deck/H17 choices. |
 | `www/game.js`    | Shoe, dealing, the hand flow, the count quizzes and the summary. |
 | `www/strategy.js`| Basic-strategy tables (1 deck / 2 decks / 4+ decks, S17 or H17, DAS). Works in the browser (`window.BJ`) and in node (`require`). |
 | `www/style.css`  | Styles. Cards are drawn with CSS, so no images are needed. |

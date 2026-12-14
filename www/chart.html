@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5d2e">
+<title>Blackjack Trainer</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+</head>
+<body class="launch chartpage">
+<main class="chart-panel">
+  <header class="topbar">
+    <a href="index.html" id="back">&larr; Settings</a>
+  </header>
+
+  <form id="rules">
+    <div class="seg">
+      <label><input type="radio" name="decks" value="1"><span>1</span></label>
+      <label><input type="radio" name="decks" value="2"><span>2</span></label>
+      <label><input type="radio" name="decks" value="4"><span>4+</span></label>
+    </div>
+    <label class="check"><input type="checkbox" name="h17" value="1">
+      <span>Dealer hits soft 17</span></label>
+  </form>
+
+  <table id="chart" class="bschart"></table>
+</main>
+
+<script src="strategy.js"></script>
+<script>
+// Renders the basic-strategy chart straight from BJ.basicStrategy (strategy.js),
+// the same function the trainer grades against.
+(function () {
+  'use strict';
+  const { basicStrategy } = window.BJ;
+  const UP = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];
+  const LABEL = { H: 'H', S: 'S', D: 'DD', P: 'SP' };
+  const CLS = { H: 'hit', S: 'stand', D: 'dbl', P: 'split' };
+  const cardName = r => (r === 'T' ? '10' : r);
+
+  // Two non-pair cards that make a given hard total (5..17).
+  function hardCards(t) {
+    return t <= 11 ? [String(t - 2), '2'] : ['T', String(t - 10)];
+  }
+
+  function rowActions(cards, opts) {
+    return UP.map(up => basicStrategy(cards.map(rank => ({ rank })), up,
+      Object.assign({ canDouble: true }, opts)));
+  }
+
+  function rows(decks, h17) {
+    const base = { decks, h17 };
+    const out = [];
+    // Hard 5..8: merge consecutive totals that play identically.
+    let groupStart = 5, prev = null;
+    const flush = (end, acts) => out.push({
+      label: groupStart === end ? String(end) : end + ' - ' + groupStart, acts });
+    for (let t = 5; t <= 8; t++) {
+      const acts = rowActions(hardCards(t), Object.assign({ canSplit: false }, base));
+      if (prev && acts.join() !== prev.join()) { flush(t - 1, prev); groupStart = t; }
+      prev = acts;
+    }
+    flush(8, prev);
+    for (let t = 9; t <= 16; t++)
+      out.push({ label: String(t), acts: rowActions(hardCards(t), Object.assign({ canSplit: false }, base)) });
+    out.push({ label: '17+', acts: rowActions(['T', '7'], Object.assign({ canSplit: false }, base)) });
+    for (let n = 2; n <= 9; n++)
+      out.push({ label: 'A - ' + n, acts: rowActions(['A', String(n)], Object.assign({ canSplit: false }, base)) });
+    for (const r of ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'])
+      out.push({ label: cardName(r) + ' - ' + cardName(r), acts: rowActions([r, r], Object.assign({ canSplit: true }, base)) });
+    return out;
+  }
+
+  function render(decks, h17) {
+    const table = document.getElementById('chart');
+    let html = '<thead><tr><th></th>' + UP.map(u => '<th>' + cardName(u) + '</th>').join('') + '</tr></thead><tbody>';
+    for (const row of rows(decks, h17)) {
+      html += '<tr><th>' + row.label + '</th>' +
+        row.acts.map(a => '<td class="' + CLS[a] + '">' + LABEL[a] + '</td>').join('') + '</tr>';
+    }
+    table.innerHTML = html + '</tbody>';
+  }
+
+  // Settings come from the query string (the launch page passes its current
+  // choices); the controls here re-render in place.
+  const params = new URLSearchParams(location.search);
+  let decks = parseInt(params.get('decks'), 10) || 1;
+  if (decks > 2) decks = 4;
+  const form = document.getElementById('rules');
+  form.querySelector('input[name=decks][value="' + decks + '"]').checked = true;
+  form.elements.h17.checked = params.get('h17') === '1';
+
+  function update() {
+    const d = parseInt(form.elements.decks.value, 10);
+    const h = form.elements.h17.checked;
+    render(d, h);
+    history.replaceState(null, '', '?decks=' + d + (h ? '&h17=1' : ''));
+  }
+  form.addEventListener('change', update);
+  update();
+})();
+</script>
+</body>
+</html>

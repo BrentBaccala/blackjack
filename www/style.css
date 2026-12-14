@@ -184,3 +184,26 @@ body.table { overflow: hidden; }
 .mistakes { padding-left: 20px; line-height: 1.4; }
 .mistakes li { margin: 6px 0; }
 .sumbtns { display: grid; gap: 10px; margin-top: 20px; }
+
+/* ---------------- basic-strategy chart ---------------- */
+.chart-panel { max-width: 640px; margin: 0 auto; padding: 0 6px calc(16px + env(safe-area-inset-bottom)); }
+.chart-panel .topbar { padding: 10px 2px; }
+#rules { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+#rules .seg { flex: 0 0 46%; }
+#rules .seg span { padding: 8px 0; font-size: 1rem; }
+#rules label.check { padding: 0; font-size: .95rem; gap: 8px; }
+.bschart {
+  width: 100%; border-collapse: collapse; table-layout: fixed;
+  font-family: system-ui, sans-serif; font-weight: 800;
+  font-size: clamp(.62rem, 3vw, .95rem); text-align: center;
+}
+.bschart th, .bschart td { border: 1px solid #1a1a1a; padding: 0; height: 1.9em; }
+.bschart thead th { background: none; border: none; color: var(--ink); }
+.bschart thead th:first-child { width: 17%; }
+.bschart tbody th { background: #3f2b8c; color: #fff; white-space: nowrap; }
+.bschart td.hit   { background: #5fae3e; color: #fff; }
+.bschart td.stand { background: #e2302b; color: #fff; }
+.bschart td.dbl   { background: #b48fc6; color: #1a1a1a; }
+.bschart td.split { background: #f4e83a; color: #1a1a1a; }
+.launch-links { margin-top: 18px; text-align: center; }
+.launch-links a { color: var(--gold); font-weight: 600; font-size: 1.1rem; }
