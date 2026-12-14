@@ -301,3 +301,53 @@ def pair_code(c, dealer_up_card):
 
 print()
 print_by_pair('Basic strategy for pairs (P = split)', pair_code)
+
+# Overall expected value of the game, in units of the initial bet, playing
+# the strategy above.
+#
+# This averages over the player's two cards and the dealer's up card, and
+# no longer conditions on the dealer not having blackjack:
+#    - dealer blackjack: the player loses the bet, unless the player also
+#      has blackjack, which pushes
+#    - player blackjack (dealer doesn't have one): pays 3:2
+#    - otherwise: the best of stand, hit, double and (for a pair) split,
+#      from the tables above, which are already given no dealer blackjack
+#
+# The player's cards are dealt by rank, each 1/13, so a pair is two cards
+# of the same rank (K-K, not K-Q).
+
+RANKS = [(min(r, 10), 1/13) for r in range(1,14)]   # A, 2-9, 10, J, Q, K
+
+def is_blackjack(c1, c2):
+    return sorted([c1, c2]) == [1, 10]
+
+def dealer_blackjack_odds(dealer_up_card):
+    return sum(odds for (card, odds) in next_card() if is_blackjack(dealer_up_card, card))
+
+# EV of the player's first two cards, of values c1 and c2, given no dealer blackjack
+def hand_ev(c1, c2, pair, dealer_up_card):
+    if is_blackjack(c1, c2):
+        return 3/2
+    total = c1 + c2
+    soft = c1 == 1 or c2 == 1
+    ev = max(stand_ev_table[dealer_up_card][best_total(total, soft)],
+             hit_ev(total, soft, dealer_up_card), double_ev(total, soft, dealer_up_card))
+    if pair:
+        ev = max(ev, split_ev_table[dealer_up_card][c1])
+    return ev
+
+def game_ev():
+    ev = 0
+    for (dealer_up_card, up_odds) in next_card():
+        bj = dealer_blackjack_odds(dealer_up_card)
+        for (i, (c1, p1)) in enumerate(RANKS):
+            for (j, (c2, p2)) in enumerate(RANKS):
+                odds = up_odds * p1 * p2
+                if bj:
+                    ev += odds * bj * (0 if is_blackjack(c1, c2) else -1)
+                ev += odds * (1 - bj) * hand_ev(c1, c2, i == j, dealer_up_card)
+    return ev
+
+overall_ev = game_ev()
+print()
+print('Overall expected value of the game: %.5f%% of the initial bet' % float(100 * overall_ev))
