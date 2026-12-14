@@ -35,6 +35,13 @@
 # changes.  The breakpoints in the strategy chart are the count indexes.
 
 from bisect import bisect_right
+import sys
+
+# --basic-strategy: play basic strategy at every count, instead of the best
+# play for the count.  Every choice (hit or stand, double, split, re-split)
+# is then made as it is at x = 0, which is the strategy basic_strategy.sage
+# computes, and the EVs are plain rational functions of x with no breakpoints.
+BASIC_STRATEGY = '--basic-strategy' in sys.argv[1:]
 
 R.<x> = QQ[]
 K = R.fraction_field()
@@ -113,6 +120,8 @@ def rational_between(lo, hi):
 # ya where a >= b, yb where a < b
 def choose(a, b, ya, yb):
     (a, b, ya, yb) = [as_pw(p) for p in (a, b, ya, yb)]
+    if BASIC_STRATEGY:
+        return ya if (a.at(0) - b.at(0))(0) >= 0 else yb
     ends = [XMIN] + merged_breaks([a, b, ya, yb]) + [XMAX]
     breaks = []
     values = []
@@ -289,18 +298,21 @@ rows = [(hand_name(hand), {up: strategy_code(hand, up) for up in UPS}) for hand 
        [(pair_name(c), {up: pair_code(c, up) for up in UPS}) for c in [1] + list(range(10,1,-1))]
 
 print('Hi-Lo true count x, from %s to %s' % (XMIN, XMAX))
+if BASIC_STRATEGY:
+    print('Playing basic strategy (the best play at x = 0) at every count')
 print()
 print('Basic strategy at x = 0 (* = the play changes somewhere in range)')
 print('%-9s' % '' + ''.join('%6s' % up_name(up) for up in UPS))
 for (name, cells) in rows:
     print('%-9s' % name + ''.join('%6s' % (cells[up].at(0) + ('*' if cells[up].breaks else '')) for up in UPS))
 
-print()
-print('Count indexes: the play on each side of each true count where it changes')
-for (name, cells) in rows:
-    for up in UPS:
-        if cells[up].breaks:
-            print('  %-8s vs %-2s  %s' % (name, up_name(up), describe(cells[up], lambda a: a)))
+if not BASIC_STRATEGY:
+    print()
+    print('Count indexes: the play on each side of each true count where it changes')
+    for (name, cells) in rows:
+        for up in UPS:
+            if cells[up].breaks:
+                print('  %-8s vs %-2s  %s' % (name, up_name(up), describe(cells[up], lambda a: a)))
 
 # ---------------------------------------------------------------------------
 # Overall expected value of the game, in units of the initial bet (see
