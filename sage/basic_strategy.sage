@@ -118,3 +118,60 @@ def print_stand_evs(stand_evs):
 print()
 print('Player EV for standing, given no dealer blackjack')
 print_stand_evs(stand_evs)
+
+# Player's expected value for hitting, in units of the bet:
+#    [(dealer_up_card, {(player_total, soft): ev})]
+#
+# The hand is described as in dealer_final_odds: player_total counts every
+# ace as 1 and soft says whether the hand holds an ace.  The EV is for
+# taking one card and then playing on as well as possible, which after a
+# hit means hitting again or standing (no doubling or splitting).  A
+# player bust loses the bet whatever the dealer holds.
+
+stand_ev_table = dict(stand_evs)
+
+def best_total(total, soft):
+    return total + 10 if soft and total + 10 <= 21 else total
+
+# EV of the hand when the player picks the better of hitting and standing
+@cached_function
+def hit_or_stand_ev(total, soft, dealer_up_card):
+    if total > 21:
+        return -1
+    return max(stand_ev_table[dealer_up_card][best_total(total, soft)],
+               hit_ev(total, soft, dealer_up_card))
+
+@cached_function
+def hit_ev(total, soft, dealer_up_card):
+    return sum(odds * hit_or_stand_ev(total + card, soft or card == 1, dealer_up_card)
+               for (card, odds) in next_card())
+
+# Every hand the player can hold, by best total: hard 4-21 and soft 12-21.
+# A soft hand's total counts the ace as 1, so soft 12 is (2, True).
+HARD_HANDS = [(t, False) for t in range(4,22)]
+SOFT_HANDS = [(t - 10, True) for t in range(12,22)]
+
+hit_evs = [(dealer_up_card, {hand: hit_ev(hand[0], hand[1], dealer_up_card) for hand in HARD_HANDS + SOFT_HANDS})
+           for dealer_up_card in range(1,11)]
+
+def hand_name(hand):
+    (total, soft) = hand
+    return ('soft ' if soft else 'hard ') + str(best_total(total, soft))
+
+def print_by_hand(title, table, fmt):
+    ups = list(range(2,11)) + [1]
+    print(title)
+    print('%-9s' % '' + ''.join('%9s' % ('A' if up == 1 else up) for up in ups))
+    for hand in HARD_HANDS + SOFT_HANDS:
+        print('%-9s' % hand_name(hand) + ''.join('%9s' % fmt(table[up][hand]) for up in ups))
+
+print()
+print_by_hand('Player EV for hitting (then hitting or standing), given no dealer blackjack',
+              dict(hit_evs), lambda ev: '%.5f' % float(ev))
+
+# Hit or stand, from the two EV tables (no doubling or splitting yet)
+hit_or_stand = {up: {hand: 'H' if hit_ev(hand[0], hand[1], up) > stand_ev_table[up][best_total(*hand)] else 'S'
+                     for hand in HARD_HANDS + SOFT_HANDS}
+                for up in range(1,11)}
+print()
+print_by_hand('Hit (H) or stand (S)', hit_or_stand, lambda a: a)
