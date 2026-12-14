@@ -446,7 +446,7 @@ if args.spread is not None:
         outside += np.sum(p * ((xs < float(XMIN)) | (xs > float(XMAX))))
     print()
     print('Bet spread 1-%g (%d decks, %g%% penetration, %s play): %+.5f units per hand,'
-          ' %+.4f%% of the average bet of %.4f units; %.2f%% of hands at the big bet'
+          ' %+.4f%% of the average bet of %.4f units; %.2f%% of hands above break-even'
           % (M, args.decks, 100 * args.penetration, 'basic strategy' if BASIC_STRATEGY else 'count-optimal',
              ev_sum, 100 * ev_sum / bet_sum, bet_sum, 100 * big_share)
           + ('; %.4f%% of hands clamped to x in [%s, %s]' % (100 * outside, XMIN, XMAX) if outside > 1e-6 else ''))
