@@ -175,3 +175,44 @@ hit_or_stand = {up: {hand: 'H' if hit_ev(hand[0], hand[1], up) > stand_ev_table[
                 for up in range(1,11)}
 print()
 print_by_hand('Hit (H) or stand (S)', hit_or_stand, lambda a: a)
+
+# Player's expected value for doubling, in units of the original bet:
+#    [(dealer_up_card, {(player_total, soft): ev})]
+#
+# Doubling doubles the bet and takes exactly one more card, then stands.
+# Hands are described as for hit_evs.  Since the dealer peeks, a double
+# is never made against a dealer blackjack, so this is given no dealer
+# blackjack like the other tables.
+
+@cached_function
+def double_ev(total, soft, dealer_up_card):
+    ev = 0
+    for (card, odds) in next_card():
+        new_total = total + card
+        if new_total > 21:
+            ev -= odds
+        else:
+            ev += odds * stand_ev_table[dealer_up_card][best_total(new_total, soft or card == 1)]
+    return 2 * ev
+
+double_evs = [(dealer_up_card, {hand: double_ev(hand[0], hand[1], dealer_up_card) for hand in HARD_HANDS + SOFT_HANDS})
+              for dealer_up_card in range(1,11)]
+
+print()
+print_by_hand('Player EV for doubling, given no dealer blackjack',
+              dict(double_evs), lambda ev: '%.5f' % float(ev))
+
+# Basic strategy for hands that aren't pairs, with the same codes as
+# www/strategy.js: H, S, D (double, else hit), Ds (double, else stand)
+def strategy_code(hand, dealer_up_card):
+    (total, soft) = hand
+    stand = stand_ev_table[dealer_up_card][best_total(total, soft)]
+    hit = hit_ev(total, soft, dealer_up_card)
+    if double_ev(total, soft, dealer_up_card) > max(hit, stand):
+        return 'D' if hit > stand else 'Ds'
+    return 'H' if hit > stand else 'S'
+
+strategy = {up: {hand: strategy_code(hand, up) for hand in HARD_HANDS + SOFT_HANDS} for up in range(1,11)}
+print()
+print_by_hand('Basic strategy, no pairs (H, S, D = double else hit, Ds = double else stand)',
+              strategy, lambda a: a)
