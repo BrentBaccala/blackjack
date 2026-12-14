@@ -8,6 +8,9 @@
   const H17 = params.get('h17') === '1';
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
   const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
+  // Grade against the 4+ deck tables whatever the number of decks dealt.
+  const MULTI_STRATEGY = params.has('decks') ? params.get('multi') === '1' : true;
+  const STRATEGY_DECKS = MULTI_STRATEGY ? Math.max(4, DECKS) : DECKS;
 
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
   const SUITS = ['S', 'H', 'D', 'C'];
@@ -258,7 +261,7 @@
     const h = curHand();
 
     const want = basicStrategy(h.cards, S.dealer[0].rank,
-      { decks: DECKS, h17: H17, canDouble: canDouble(h), canSplit: canSplit(h) });
+      { decks: STRATEGY_DECKS, h17: H17, canDouble: canDouble(h), canSplit: canSplit(h) });
     const situation = describe(h);
     if (a === want) {
       S.stats.bs[0]++;
