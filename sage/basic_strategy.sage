@@ -4,7 +4,9 @@
 # Sage script to compute blackjack basic strategy from first principles
 #
 # Key assumptions:
-#    - infinite spliting of pairs
+#    - infinite spliting of pairs.  www/game.js caps a round at 4 hands; that
+#      cap is deliberately not modelled (it would mean choosing which pair
+#      gets the last split, and changes the results very little)
 #    - split aces get only one card on each hand, but if that card is another
 #      ace, you may re-split (the same rule as www/game.js)
 #    - infinite deck: every card is drawn with the probabilities in next_card()
