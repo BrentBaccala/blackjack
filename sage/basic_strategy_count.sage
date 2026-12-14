@@ -36,12 +36,24 @@
 
 from bisect import bisect_right
 import sys
+import argparse
 
+parser = argparse.ArgumentParser(description='Blackjack basic strategy and EV as functions of the Hi-Lo true count x')
 # --basic-strategy: play basic strategy at every count, instead of the best
 # play for the count.  Every choice (hit or stand, double, split, re-split)
 # is then made as it is at x = 0, which is the strategy basic_strategy.sage
 # computes, and the EVs are plain rational functions of x with no breakpoints.
-BASIC_STRATEGY = '--basic-strategy' in sys.argv[1:]
+parser.add_argument('--basic-strategy', action='store_true',
+                    help='play the x = 0 basic strategy at every count')
+# --spread M: also print the overall EV for a player who bets 1 unit below
+# the break-even count and M units above it, over a real shoe (see the end).
+parser.add_argument('--spread', type=float, metavar='M',
+                    help='bet 1 unit below the break-even count and M units above; print the overall EV')
+parser.add_argument('--decks', type=int, default=6, help='decks in the shoe, for --spread (default 6)')
+parser.add_argument('--penetration', type=float, default=0.75,
+                    help='fraction of the shoe dealt before the shuffle, for --spread (default 0.75)')
+args = parser.parse_args(sys.argv[1:])
+BASIC_STRATEGY = args.basic_strategy
 
 R.<x> = QQ[]
 K = R.fraction_field()
@@ -356,3 +368,85 @@ for x0 in range(XMIN, XMAX + 1):
 even = [r for (lo, hi, f) in zip([XMIN] + overall_ev.breaks, overall_ev.breaks + [XMAX], overall_ev.values)
         for r in f.numerator().roots(AA, multiplicities=False) if lo <= r <= hi]
 print('The game breaks even at x = %s' % ', '.join('%+.4f' % float(r) for r in even))
+
+# ---------------------------------------------------------------------------
+# --spread M: overall EV with a bet spread, over a real shoe.
+#
+# The player bets 1 unit when the true count is below the break-even point
+# and M units when it's above.  The EV per hand is then E[bet(x) ev(x)],
+# averaged over the true counts the player actually sees, which come from
+# a shoe of D decks dealt to the penetration:
+#
+#    - a hand starts after n cards have been dealt, with n equally likely
+#      to be any of 0, 1, ..., (cards dealt before the shuffle) - 1
+#    - of those n cards, the numbers of low (l), high (h) and neutral cards
+#      follow the multivariate hypergeometric distribution from a shoe of
+#      20 D low, 20 D high and 12 D neutral cards
+#    - the true count is the running count l - h over the decks remaining,
+#      (52 D - n) / 52
+#
+# ev(x) is the overall EV above, which takes the card odds at a true count
+# of x as fixed for the hand.  It is only computed for XMIN <= x <= XMAX,
+# so counts outside that range are clamped to it; the share of hands that
+# happens to is printed.
+
+import numpy as np
+from scipy.special import gammaln
+
+def log_choose(n, k):
+    return gammaln(n + 1) - gammaln(k + 1) - gammaln(n - k + 1)
+
+def true_count_distribution(decks, penetration):
+    # yields (weights, true counts) arrays, one pair per depth n, weights summing to 1 overall
+    low = high = 20 * decks
+    neutral = 12 * decks
+    cards = 52 * decks
+    depths = int(penetration * cards)
+    l = np.arange(low + 1)[:, None]
+    h = np.arange(high + 1)[None, :]
+    base = log_choose(low, l) + log_choose(high, h)
+    for n in range(depths):
+        m = n - l - h                       # neutral cards dealt
+        ok = (m >= 0) & (m <= neutral)
+        logp = base + log_choose(neutral, np.where(ok, m, 0)) - log_choose(cards, n)
+        p = np.where(ok, np.exp(logp), 0.0) / depths
+        yield (p[ok], ((l - h) * 52.0 / (cards - n) * np.ones_like(m))[ok])
+
+# ev(x) for an array of floats, from the pieces of overall_ev
+def float_coefficients(poly):
+    return np.array([float(c) for c in reversed(poly.list())])
+
+pieces = [(float_coefficients(f.numerator()), float_coefficients(f.denominator())) for f in overall_ev.values]
+float_breaks = np.array([float(b) for b in overall_ev.breaks])
+
+def ev_at(xs):
+    xs = np.clip(xs, float(XMIN), float(XMAX))
+    which = np.searchsorted(float_breaks, xs, side='right')
+    ev = np.empty_like(xs)
+    for (i, (num, den)) in enumerate(pieces):
+        sel = which == i
+        ev[sel] = np.polyval(num, xs[sel]) / np.polyval(den, xs[sel])
+    return ev
+
+# the float evaluation must agree with the exact one
+for x0 in [XMIN, -3, 0, QQ(1)/2, 3, XMAX]:
+    assert abs(ev_at(np.array([float(x0)]))[0] - float(overall_ev.at(x0)(x0))) < 1e-12
+
+if args.spread is not None:
+    M = args.spread
+    rising = [r for r in even if overall_ev.at(r + QQ(1)/1000)(r + QQ(1)/1000) > 0]
+    assert len(rising) == 1, 'expected one break-even count, found %s' % even
+    x_even = float(rising[0])
+    (ev_sum, bet_sum, big_share, outside) = (0.0, 0.0, 0.0, 0.0)
+    for (p, xs) in true_count_distribution(args.decks, args.penetration):
+        bet = np.where(xs < x_even, 1.0, M)
+        ev_sum += np.sum(p * bet * ev_at(xs))
+        bet_sum += np.sum(p * bet)
+        big_share += np.sum(p * (xs >= x_even))
+        outside += np.sum(p * ((xs < float(XMIN)) | (xs > float(XMAX))))
+    print()
+    print('Bet spread 1-%g (%d decks, %g%% penetration, %s play): %+.5f units per hand,'
+          ' %+.4f%% of the average bet of %.4f units; %.2f%% of hands at the big bet'
+          % (M, args.decks, 100 * args.penetration, 'basic strategy' if BASIC_STRATEGY else 'count-optimal',
+             ev_sum, 100 * ev_sum / bet_sum, bet_sum, 100 * big_share)
+          + ('; %.4f%% of hands clamped to x in [%s, %s]' % (100 * outside, XMIN, XMAX) if outside > 1e-6 else ''))
