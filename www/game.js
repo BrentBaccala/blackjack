@@ -228,15 +228,19 @@
 
   function canDouble(h) { return h.cards.length === 2 && !h.splitAces; }
   function canSplit(h) {
-    return !h.splitAces && S.hands.length < 4 && isPair(h.cards);
+    return S.hands.length < 4 && isPair(h.cards);
+  }
+  // A split hand is finished once it has two cards if it's split aces (one
+  // card only, but an ace may be re-split) or it has reached 21.
+  function splitHandDone(h) {
+    if (h.splitAces) return !canSplit(h);
+    return handTotal(h.cards).total === 21;
   }
 
   function promptAction() {
     const h = curHand();
-    const btns = [
-      { label: 'Stand', onClick: () => act('S') },
-      { label: 'Hit', onClick: () => act('H') },
-    ];
+    const btns = [{ label: 'Stand', onClick: () => act('S') }];
+    if (!h.splitAces) btns.push({ label: 'Hit', onClick: () => act('H') });
     if (canDouble(h)) btns.push({ label: 'Double', onClick: () => act('D') });
     if (canSplit(h)) btns.push({ label: 'Split', onClick: () => act('P') });
     render();
@@ -293,7 +297,7 @@
       S.hands.splice(S.active + 1, 0, nh);
       render(); await sleep(200);
       h.cards.push(draw(true));
-      if (aces || handTotal(h.cards).total === 21) h.done = true;
+      if (splitHandDone(h)) h.done = true;
     }
     render();
     await sleep(200);
@@ -310,7 +314,7 @@
         if (h.cards.length === 1) {       // second hand of a split gets its card now
           render(); await sleep(200);
           h.cards.push(draw(true));
-          if (h.splitAces || handTotal(h.cards).total === 21) h.done = true;
+          if (splitHandDone(h)) h.done = true;
           render(); await sleep(200);
         }
       }

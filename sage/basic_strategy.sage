@@ -5,7 +5,8 @@
 #
 # Key assumptions:
 #    - infinite spliting of pairs
-#    - split aces get only one card; if it's an ace, you can resplit
+#    - split aces get only one card on each hand, but if that card is another
+#      ace, you may re-split (the same rule as www/game.js)
 #    - infinite deck: every card is drawn with the probabilities in next_card()
 
 def next_card():

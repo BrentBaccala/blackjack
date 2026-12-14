@@ -32,7 +32,7 @@ Then browse to `http://<host>/blackjack/`.
 - The dealer peeks with an A or a ten-value card up. If the dealer has blackjack, it's turned over and the hand ends.
   If the player has a natural, the hand ends at once and the hole card is turned over.
 - If you bust (all hands, after splits), the hole card is turned over but the dealer doesn't draw.
-- Double on any first two cards, including after a split. Split only same-rank pairs (K-K yes, K-Q no), up to 4 hands. Split aces get one card each and can't be re-split.
+- Double on any first two cards, including after a split. Split only same-rank pairs (K-K yes, K-Q no), up to 4 hands. Split aces get one card each, but if that card is another ace the hand may be re-split (still up to 4 hands); a split-aces hand can only stand or split.
 - No surrender, no insurance.
 
 ## Counting
