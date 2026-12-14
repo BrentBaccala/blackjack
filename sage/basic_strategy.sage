@@ -216,3 +216,88 @@ strategy = {up: {hand: strategy_code(hand, up) for hand in HARD_HANDS + SOFT_HAN
 print()
 print_by_hand('Basic strategy, no pairs (H, S, D = double else hit, Ds = double else stand)',
               strategy, lambda a: a)
+
+# Player's expected value for splitting, in units of the original bet:
+#    [(dealer_up_card, {pair_card: ev})]
+#
+# pair_card is 1 (aces) through 10.  Rules:
+#    - pairs may be re-split without limit, but only same rank: K-K splits,
+#      K-Q doesn't.  Each rank is 1/13 of the deck, so a split ten is
+#      re-split only on a 1/13 draw, not on every ten-value card.
+#    - double after split is allowed, so each split hand that isn't
+#      re-split plays its best of standing, hitting and doubling.
+#    - split aces get only one card each, but an ace may be re-split: a
+#      split-ace hand can only stand or re-split.
+#    - a split hand that makes 21 in two cards is an ordinary 21, not a
+#      blackjack.
+#
+# With an infinite deck the split hands are independent, so a split is
+# worth 2 E, where E is the EV of one hand that starts with pair_card and
+# then draws its second card.  If that card pairs it again the player can
+# re-split, worth another 2 E, so E satisfies
+#
+#    E = S + q * max(2 E, V)
+#
+# where q = 1/13 is the chance of drawing the same rank, V is the EV of
+# playing that pair on without re-splitting, and S is the rest of the sum.
+# Since 2 q < 1 there's exactly one solution: try re-splitting, E = S / (1 - 2 q),
+# and keep it if 2 E >= V; otherwise E = S + q V.
+
+SAME_RANK = 1/13
+
+# EV of the two-card hand c, d after a split, played without re-splitting
+def split_hand_ev(c, d, dealer_up_card):
+    total = c + d
+    soft = c == 1 or d == 1
+    stand = stand_ev_table[dealer_up_card][best_total(total, soft)]
+    if c == 1:
+        return stand          # split aces: one card only
+    return max(stand, hit_ev(total, soft, dealer_up_card), double_ev(total, soft, dealer_up_card))
+
+def split_ev(c, dealer_up_card):
+    S = 0
+    for (d, odds) in next_card():
+        if d == c:
+            odds -= SAME_RANK  # other ten-value ranks can't re-split
+        S += odds * split_hand_ev(c, d, dealer_up_card)
+    V = split_hand_ev(c, c, dealer_up_card)
+    E = S / (1 - 2 * SAME_RANK)
+    if 2 * E < V:
+        E = S + SAME_RANK * V
+    return 2 * E
+
+split_evs = [(dealer_up_card, {c: split_ev(c, dealer_up_card) for c in range(1,11)})
+             for dealer_up_card in range(1,11)]
+split_ev_table = dict(split_evs)
+
+# EV of a pair played as a total (hit, stand or double), for comparison
+def no_split_ev(c, dealer_up_card):
+    hand = (2 * c, c == 1)
+    return max(stand_ev_table[dealer_up_card][best_total(*hand)],
+               hit_ev(hand[0], hand[1], dealer_up_card), double_ev(hand[0], hand[1], dealer_up_card))
+
+def pair_name(c):
+    return 'A,A' if c == 1 else '%d,%d' % (c, c)
+
+def print_by_pair(title, fmt):
+    ups = list(range(2,11)) + [1]
+    print(title)
+    print('%-9s' % '' + ''.join('%9s' % ('A' if up == 1 else up) for up in ups))
+    for c in [1] + list(range(10,1,-1)):
+        print('%-9s' % pair_name(c) + ''.join('%9s' % fmt(c, up) for up in ups))
+
+print()
+print_by_pair('Player EV for splitting, given no dealer blackjack',
+              lambda c, up: '%.5f' % float(split_ev_table[up][c]))
+print()
+print_by_pair('Player EV for the pair played as a total (best of stand, hit, double)',
+              lambda c, up: '%.5f' % float(no_split_ev(c, up)))
+
+# Pair strategy: P if splitting is best, else the chart code for the total
+def pair_code(c, dealer_up_card):
+    if split_ev_table[dealer_up_card][c] > no_split_ev(c, dealer_up_card):
+        return 'P'
+    return strategy_code((2 * c, c == 1), dealer_up_card)
+
+print()
+print_by_pair('Basic strategy for pairs (P = split)', pair_code)
