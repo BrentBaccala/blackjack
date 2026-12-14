@@ -204,7 +204,7 @@ body.table { overflow: hidden; }
 .bschart td.hit   { background: #5fae3e; color: #fff; }
 .bschart td.stand { background: #e2302b; color: #fff; }
 .bschart td.dbl   { background: #b48fc6; color: #1a1a1a; }   /* DH */
-.bschart td.dbls  { background: #cc8fbe; color: #1a1a1a; }   /* DS: pinker, leaning toward stand-red */
+.bschart td.dbls  { background: #e879b0; color: #1a1a1a; }   /* DS: pinker, leaning toward stand-red */
 .bschart td.split { background: #f4e83a; color: #1a1a1a; }
 .launch-links { margin-top: 18px; text-align: center; }
 .launch-links a { color: var(--gold); font-weight: 600; font-size: 1.1rem; }
