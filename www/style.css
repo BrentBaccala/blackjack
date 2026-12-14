@@ -186,16 +186,16 @@ body.table { overflow: hidden; }
 .sumbtns { display: grid; gap: 10px; margin-top: 20px; }
 
 /* ---------------- basic-strategy chart ---------------- */
-.chart-panel { max-width: 640px; margin: 0 auto; padding: 0 6px calc(16px + env(safe-area-inset-bottom)); }
+.chart-panel { padding: 0 max(4px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
 .chart-panel .topbar { padding: 10px 2px; }
 #rules { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
-#rules .seg { flex: 0 0 46%; }
+#rules .seg { flex: 0 1 46%; max-width: 300px; }
 #rules .seg span { padding: 8px 0; font-size: 1rem; }
 #rules label.check { padding: 0; font-size: .95rem; gap: 8px; }
 .bschart {
   width: 100%; border-collapse: collapse; table-layout: fixed;
   font-family: system-ui, sans-serif; font-weight: 800;
-  font-size: clamp(.62rem, 3vw, .95rem); text-align: center;
+  font-size: clamp(.62rem, 3vw, 1.4rem); text-align: center;
 }
 .bschart th, .bschart td { border: 1px solid #1a1a1a; padding: 0; height: 1.9em; }
 .bschart thead th { background: none; border: none; color: var(--ink); }

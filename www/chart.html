@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5d2e">
 <title>Blackjack Trainer</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=20261213205449">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
 </head>
 <body class="launch chartpage">
@@ -27,16 +27,17 @@
   <table id="chart" class="bschart"></table>
 </main>
 
-<script src="strategy.js"></script>
+<script src="strategy.js?v=20261213205449"></script>
 <script>
-// Renders the basic-strategy chart straight from BJ.basicStrategy (strategy.js),
-// the same function the trainer grades against.
+// Renders the basic-strategy chart straight from BJ.strategyCode (strategy.js),
+// the same table BJ.basicStrategy uses to grade the trainer.
+// DH = double, else hit;  DS = double, else stand.
 (function () {
   'use strict';
-  const { basicStrategy } = window.BJ;
+  const { strategyCode } = window.BJ;
   const UP = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];
-  const LABEL = { H: 'H', S: 'S', D: 'DD', P: 'SP' };
-  const CLS = { H: 'hit', S: 'stand', D: 'dbl', P: 'split' };
+  const LABEL = { H: 'H', S: 'S', D: 'DH', Ds: 'DS', P: 'SP' };
+  const CLS = { H: 'hit', S: 'stand', D: 'dbl', Ds: 'dbl', P: 'split' };
   const cardName = r => (r === 'T' ? '10' : r);
 
   // Two non-pair cards that make a given hard total (5..17).
@@ -45,8 +46,7 @@
   }
 
   function rowActions(cards, opts) {
-    return UP.map(up => basicStrategy(cards.map(rank => ({ rank })), up,
-      Object.assign({ canDouble: true }, opts)));
+    return UP.map(up => strategyCode(cards.map(rank => ({ rank })), up, opts));
   }
 
   function rows(decks, h17) {

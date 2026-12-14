@@ -37,3 +37,16 @@ test('basic strategy spot checks', () => {
   assert.equal(bs('5,5', '9'), 'D');
   assert.equal(bs('4,4', '5'), 'P');
 });
+
+test('strategyCode keeps the double fallback the chart shows as DH / DS', () => {
+  const { strategyCode } = require('../www/strategy.js');
+  const sc = (cards, up, o = {}) =>
+    strategyCode(hand(cards), up, Object.assign({ decks: 6, h17: false, canSplit: true }, o));
+  assert.equal(sc('6,5', '6'), 'D');            // hard 11: double, else hit
+  assert.equal(sc('A,7', '4'), 'Ds');           // soft 18 vs 4: double, else stand
+  assert.equal(sc('A,6', '4'), 'D');            // soft 17 vs 4: double, else hit
+  assert.equal(sc('A,8', '6', { h17: true }), 'Ds');
+  // basicStrategy resolves the same entries when doubling isn't allowed
+  assert.equal(bs('A,7', '4', { canDouble: false }), 'S');
+  assert.equal(bs('A,6', '4', { canDouble: false }), 'H');
+});

@@ -95,7 +95,10 @@
 
   // cards: array of {rank}; upRank: dealer up card rank.
   // opts: {decks, h17, canDouble, canSplit}
-  function basicStrategy(cards, upRank, opts) {
+  // The chart entry before the double fallback is applied:
+  // 'H', 'S', 'P', 'D' (double, else hit) or 'Ds' (double, else stand).
+  // opts: {decks, h17, canSplit}
+  function strategyCode(cards, upRank, opts) {
     const up = cardValue(upRank);
     const dc = deckClass(opts.decks);
     let code = null;
@@ -107,12 +110,19 @@
       code = ht.soft ? softAction(ht.total, up, dc, opts.h17)
                      : hardAction(ht.total, up, dc, opts.h17);
     }
+    return code;
+  }
+
+  // The play to make: 'H', 'S', 'D' or 'P'.
+  // opts: {decks, h17, canDouble, canSplit}
+  function basicStrategy(cards, upRank, opts) {
+    const code = strategyCode(cards, upRank, opts);
     if (code === 'D') return opts.canDouble ? 'D' : 'H';
     if (code === 'Ds') return opts.canDouble ? 'D' : 'S';
     return code;
   }
 
-  const api = { basicStrategy, handTotal, cardValue, isPair };
+  const api = { basicStrategy, strategyCode, handTotal, cardValue, isPair };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BJ = api;
 })(this);
