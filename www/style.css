@@ -210,3 +210,45 @@ body.chartpage {
 .bschart td.split { background: #f4e83a; color: #1a1a1a; }
 .launch-links { margin-top: 18px; text-align: center; }
 .launch-links a { color: var(--gold); font-weight: 600; font-size: 1.1rem; }
+
+/* ---------------- chart drill ---------------- */
+/* Same table as the chart, with a row of answer buttons along the bottom. */
+body.drillpage { display: flex; flex-direction: column; }
+.drill-wrap { flex: 1; min-height: 0; }
+.bschart td.blank { background: rgba(0,0,0,.25); color: var(--ink); }
+.bschart td.current {
+  background: #fff; color: #1a1a1a;
+  outline: 3px solid var(--gold); outline-offset: -3px;
+}
+.bschart td.wrong { animation: drill-wrong .45s; }
+@keyframes drill-wrong {
+  0%, 100% { transform: translateX(0); }
+  15%      { transform: translateX(-4px); background: #e2302b; color: #fff; }
+  35%      { transform: translateX(4px);  background: #e2302b; color: #fff; }
+  55%      { transform: translateX(-3px); background: #e2302b; color: #fff; }
+  75%      { transform: translateX(2px); }
+}
+.drill-btns {
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  padding: 8px 6px 6px;
+}
+.drill-btns button {
+  font: 800 1.3rem system-ui, sans-serif; padding: 14px 0;
+  border: 1px solid #1a1a1a; border-radius: 8px; cursor: pointer;
+  touch-action: manipulation;
+}
+.drill-btns button:active { filter: brightness(.8); }
+.drill-btns .hit   { background: #5fae3e; color: #fff; }
+.drill-btns .stand { background: #e2302b; color: #fff; }
+.drill-btns .dbl   { background: #b48fc6; color: #1a1a1a; }
+.drill-btns .dbls  { background: #e879b0; color: #1a1a1a; }
+.drill-btns .split { background: #f4e83a; color: #1a1a1a; }
+.drill-done {
+  position: fixed; inset: 0; background: rgba(0,0,0,.55);
+  display: flex; align-items: center; justify-content: center;
+}
+.drill-done[hidden] { display: none; }
+.drill-done-box {
+  background: #0b5d2e; color: var(--ink); border-radius: 14px;
+  padding: 22px 26px; text-align: center; max-width: 85vw;
+}

@@ -5,61 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5d2e">
 <title>Blackjack Trainer</title>
-<link rel="stylesheet" href="style.css?v=20261213210354">
+<link rel="stylesheet" href="style.css?v=20261213223417">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
 </head>
 <body class="chartpage">
 <table id="chart" class="bschart"></table>
 
-<script src="strategy.js?v=20261213210354"></script>
+<script src="strategy.js?v=20261213223417"></script>
 <script>
-// Renders the basic-strategy chart straight from BJ.strategyCode (strategy.js),
+// Renders the basic-strategy chart from BJ.chartRows / BJ.strategyCode (strategy.js),
 // the same table BJ.basicStrategy uses to grade the trainer.
 // DH = double, else hit;  DS = double, else stand.
 (function () {
   'use strict';
-  const { strategyCode } = window.BJ;
-  const UP = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];
+  const { chartRows, CHART_UP: UP } = window.BJ;
   const LABEL = { H: 'H', S: 'S', D: 'DH', Ds: 'DS', P: 'SP' };
   const CLS = { H: 'hit', S: 'stand', D: 'dbl', Ds: 'dbls', P: 'split' };
   const cardName = r => (r === 'T' ? '10' : r);
 
-  // Two non-pair cards that make a given hard total (5..17).
-  function hardCards(t) {
-    return t <= 11 ? [String(t - 2), '2'] : ['T', String(t - 10)];
-  }
-
-  function rowActions(cards, opts) {
-    return UP.map(up => strategyCode(cards.map(rank => ({ rank })), up, opts));
-  }
-
-  function rows(decks, h17) {
-    const base = { decks, h17 };
-    const out = [];
-    // Hard 5..8: merge consecutive totals that play identically.
-    let groupStart = 5, prev = null;
-    const flush = (end, acts) => out.push({
-      label: groupStart === 5 ? '\u2264 ' + end : (groupStart === end ? String(end) : groupStart + ' \u2013 ' + end), acts });
-    for (let t = 5; t <= 8; t++) {
-      const acts = rowActions(hardCards(t), Object.assign({ canSplit: false }, base));
-      if (prev && acts.join() !== prev.join()) { flush(t - 1, prev); groupStart = t; }
-      prev = acts;
-    }
-    flush(8, prev);
-    for (let t = 9; t <= 16; t++)
-      out.push({ label: String(t), acts: rowActions(hardCards(t), Object.assign({ canSplit: false }, base)) });
-    out.push({ label: '17+', acts: rowActions(['T', '7'], Object.assign({ canSplit: false }, base)) });
-    for (let n = 2; n <= 9; n++)
-      out.push({ label: 'A - ' + n, acts: rowActions(['A', String(n)], Object.assign({ canSplit: false }, base)) });
-    for (const r of ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'])
-      out.push({ label: cardName(r) + ' - ' + cardName(r), acts: rowActions([r, r], Object.assign({ canSplit: true }, base)) });
-    return out;
-  }
-
   function render(decks, h17) {
     const table = document.getElementById('chart');
     let html = '<thead><tr><th></th>' + UP.map(u => '<th>' + cardName(u) + '</th>').join('') + '</tr></thead><tbody>';
-    for (const row of rows(decks, h17)) {
+    for (const row of chartRows(decks, h17)) {
       html += '<tr><th>' + row.label + '</th>' +
         row.acts.map(a => '<td class="' + CLS[a] + '">' + LABEL[a] + '</td>').join('') + '</tr>';
     }

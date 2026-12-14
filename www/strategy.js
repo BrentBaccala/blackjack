@@ -122,7 +122,35 @@
     return code;
   }
 
-  const api = { basicStrategy, strategyCode, handTotal, cardValue, isPair };
+  // Rows of the printed basic-strategy chart, shared by chart.html and
+  // drill.html: [{label, acts}] where acts[i] is the strategyCode for dealer
+  // up card CHART_UP[i].  Hard 5..8 rows that play identically are merged.
+  const CHART_UP = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A'];
+  function chartRows(decks, h17) {
+    const cardName = r => (r === 'T' ? '10' : r);
+    // Two non-pair cards that make a given hard total (5..17).
+    const hardCards = t => (t <= 11 ? [String(t - 2), '2'] : ['T', String(t - 10)]);
+    const rowActions = (cards, canSplit) => CHART_UP.map(up =>
+      strategyCode(cards.map(rank => ({ rank })), up, { decks, h17, canSplit }));
+    const out = [];
+    let groupStart = 5, prev = null;
+    const flush = (end, acts) => out.push({
+      label: groupStart === 5 ? '\u2264 ' + end : (groupStart === end ? String(end) : groupStart + ' \u2013 ' + end), acts });
+    for (let t = 5; t <= 8; t++) {
+      const acts = rowActions(hardCards(t), false);
+      if (prev && acts.join() !== prev.join()) { flush(t - 1, prev); groupStart = t; }
+      prev = acts;
+    }
+    flush(8, prev);
+    for (let t = 9; t <= 16; t++) out.push({ label: String(t), acts: rowActions(hardCards(t), false) });
+    out.push({ label: '17+', acts: rowActions(['T', '7'], false) });
+    for (let n = 2; n <= 9; n++) out.push({ label: 'A - ' + n, acts: rowActions(['A', String(n)], false) });
+    for (const r of CHART_UP)
+      out.push({ label: cardName(r) + ' - ' + cardName(r), acts: rowActions([r, r], true) });
+    return out;
+  }
+
+  const api = { basicStrategy, strategyCode, handTotal, cardValue, isPair, chartRows, CHART_UP };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BJ = api;
 })(this);

@@ -11,8 +11,9 @@ The app is plain static HTML/CSS/JS in `www/`, with no build step:
 | `www/index.html` | Launch page: decks (1/2/4/6/8), always use 4+ deck strategy (default on: grade and chart with the multi-deck tables whatever the deck count), dealer hits soft 17, track total count (the cards-seen quiz), basic-strategy feedback. Settings are remembered in `localStorage`. |
 | `www/play.html`  | The table. Settings arrive in the query string (`?decks=1&multi=1&h17=1&seen=1&bs=1`). |
 | `www/chart.html` | Basic-strategy chart (H/S/DH/DS/SP grid; DH = double else hit, DS = double else stand) filling the whole screen, for the deck count and S17/H17 rule passed in the query string (`?decks=6&h17=1`), generated at load time from `strategyCode()` in `strategy.js`, the same table `basicStrategy()` grades the trainer against. Linked from the launch page with its current deck/H17 choices; no controls of its own. |
+| `www/drill.html` | Chart drill: the same chart layout, blank. Starting top-left, each cell in turn shows `?` and waits for the right H/S/SP/DH/DS button along the bottom; a wrong button shakes the cell red and it stays there. Ends with a count of wrong taps and an Again button. Same query string as the chart; linked from the launch page under the chart link. |
 | `www/game.js`    | Shoe, dealing, the hand flow, the count quizzes and the summary. |
-| `www/strategy.js`| Basic-strategy tables (1 deck / 2 decks / 4+ decks, S17 or H17, DAS). Works in the browser (`window.BJ`) and in node (`require`). |
+| `www/strategy.js`| `chartRows()` (the chart's row layout, shared by `chart.html` and `drill.html`) and the basic-strategy tables (1 deck / 2 decks / 4+ decks, S17 or H17, DAS). Works in the browser (`window.BJ`) and in node (`require`). |
 | `www/style.css`  | Styles. Cards are drawn with CSS, so no images are needed. |
 
 `archive/` holds the 1990s Freesoft Casino (C CGI). It is kept for reference only and the app doesn't use it.

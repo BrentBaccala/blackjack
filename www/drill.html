@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5d2e">
+<title>Blackjack Trainer</title>
+<link rel="stylesheet" href="style.css?v=20261213223417">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+</head>
+<body class="chartpage drillpage">
+<div class="drill-wrap">
+  <table id="chart" class="bschart"></table>
+</div>
+<div class="drill-btns" id="btns">
+  <button type="button" data-a="H"  class="hit">H</button>
+  <button type="button" data-a="S"  class="stand">S</button>
+  <button type="button" data-a="P"  class="split">SP</button>
+  <button type="button" data-a="D"  class="dbl">DH</button>
+  <button type="button" data-a="Ds" class="dbls">DS</button>
+</div>
+<div class="drill-done" id="done" hidden>
+  <div class="drill-done-box">
+    <h2>Chart complete</h2>
+    <p id="donemsg"></p>
+    <button type="button" class="big" id="again">Again</button>
+    <p class="launch-links"><a href="index.html">Back to the launch page</a></p>
+  </div>
+</div>
+
+<script src="strategy.js?v=20261213223417"></script>
+<script>
+// Chart drill: the basic-strategy chart laid out like chart.html, but blank.
+// Starting at the top left, each cell in turn shows "?" and waits for the
+// right button.  A wrong button flashes the cell and it stays on that cell.
+(function () {
+  'use strict';
+  const { chartRows, CHART_UP: UP } = window.BJ;
+  const LABEL = { H: 'H', S: 'S', D: 'DH', Ds: 'DS', P: 'SP' };
+  const CLS = { H: 'hit', S: 'stand', D: 'dbl', Ds: 'dbls', P: 'split' };
+  const cardName = r => (r === 'T' ? '10' : r);
+
+  const params = new URLSearchParams(location.search);
+  const rows = chartRows(parseInt(params.get('decks'), 10) || 1, params.get('h17') === '1');
+  const table = document.getElementById('chart');
+  let cells, pos, wrong;
+
+  function start() {
+    let html = '<thead><tr><th></th>' + UP.map(u => '<th>' + cardName(u) + '</th>').join('') + '</tr></thead><tbody>';
+    for (const row of rows)
+      html += '<tr><th>' + row.label + '</th>' + row.acts.map(() => '<td class="blank"></td>').join('') + '</tr>';
+    table.innerHTML = html + '</tbody>';
+    // Answers in reading order: across each row, then down.
+    const tds = table.querySelectorAll('tbody td');
+    cells = [];
+    rows.forEach((row, r) => row.acts.forEach((a, c) => cells.push({ td: tds[r * UP.length + c], a })));
+    pos = 0; wrong = 0;
+    document.getElementById('done').hidden = true;
+    prompt();
+  }
+
+  function prompt() {
+    const td = cells[pos].td;
+    td.className = 'blank current';
+    td.textContent = '?';
+  }
+
+  function answer(a) {
+    if (pos >= cells.length) return;
+    const cell = cells[pos];
+    if (a !== cell.a) {
+      wrong++;
+      // Restart the shake/flash animation even on repeated wrong taps.
+      cell.td.classList.remove('wrong');
+      void cell.td.offsetWidth;
+      cell.td.classList.add('wrong');
+      if (navigator.vibrate) navigator.vibrate(80);
+      return;
+    }
+    cell.td.className = CLS[a];
+    cell.td.textContent = LABEL[a];
+    if (++pos < cells.length) prompt();
+    else finish();
+  }
+
+  function finish() {
+    document.getElementById('donemsg').textContent = wrong === 0
+      ? 'All ' + cells.length + ' cells right first time.'
+      : cells.length + ' cells, ' + wrong + ' wrong ' + (wrong === 1 ? 'tap' : 'taps') + '.';
+    document.getElementById('done').hidden = false;
+  }
+
+  document.getElementById('btns').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) answer(b.dataset.a);
+  });
+  document.getElementById('again').addEventListener('click', start);
+  window.__drill = { get pos() { return pos; }, get wrong() { return wrong; }, get cells() { return cells; }, answer };
+  start();
+})();
+</script>
+</body>
+</html>
