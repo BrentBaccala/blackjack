@@ -87,3 +87,34 @@ def print_dealer_odds(dealer_odds):
 
 print('Dealer final-total odds, infinite deck, dealer stands on soft 17, given no dealer blackjack')
 print_dealer_odds(dealer_odds)
+
+# Player's expected value for standing, in units of the bet:
+#    [(dealer_up_card, {player_total: ev})]
+#
+# player_total is the hand's best total (soft or hard doesn't matter once
+# you stand), 4-21.  Every total of 16 or less has the same EV, since it
+# beats only a dealer bust.  A player total of 21 here is not a natural:
+# it pushes against a dealer 21.  Player naturals and player busts are
+# scored elsewhere.  Like dealer_odds, this is given no dealer blackjack.
+
+def stand_ev(player_total, dealer_odds):
+    ev = 0
+    for (final_total, p) in dealer_odds.items():
+        if final_total == BUST or final_total < player_total:
+            ev += p
+        elif final_total > player_total:
+            ev -= p
+    return ev
+
+stand_evs = [(dealer_up_card, {player_total: stand_ev(player_total, odds) for player_total in range(4,22)})
+             for (dealer_up_card, odds) in dealer_odds]
+
+def print_stand_evs(stand_evs):
+    columns = list(range(16,22))
+    print('up  ' + ''.join('%9s' % ('<=16' if c == 16 else c) for c in columns))
+    for (up, evs) in stand_evs:
+        print('%-4s' % ('A' if up == 1 else up) + ''.join('%9.5f' % float(evs[c]) for c in columns))
+
+print()
+print('Player EV for standing, given no dealer blackjack')
+print_stand_evs(stand_evs)
