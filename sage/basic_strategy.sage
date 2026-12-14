@@ -17,17 +17,20 @@ def next_card():
 BUST = -1
 BLACKJACK = -2
 
-FINAL_TOTALS = [BUST, BLACKJACK] + list(range(17,22))
+FINAL_TOTALS = [BUST] + list(range(17,22))
 
 # compute dealer odds:
 #    [(dealer_up_card, {final_total: odds}]]
 # for each dealer_up_card, a list of the possible dealer's final total and the associated odds
 # for each inner dictionary, the odds values should add up to 1
 #
-# final_total is 17-21, plus -1 (bust) and -2 (dealer blackjack)
+# final_total is 17-21, plus -1 (bust)
 #
-# The odds are unconditional: dealer blackjack is included as an outcome
-# rather than conditioned away by the dealer's peek.
+# The odds are conditional on the dealer not having blackjack: with an A or
+# ten up the dealer peeks, and if it's blackjack the hand ends before the
+# player acts, so player decisions are only ever made given no blackjack.
+# The hole card that would make blackjack is excluded and the remaining
+# hole cards' odds are renormalized.  (BLACKJACK is kept for later use.)
 
 # Odds of each final dealer total, given the dealer's hand so far.
 #
@@ -58,10 +61,12 @@ def dealer_final_odds(total, soft, h17):
 
 def compute_dealer_odds(dealer_up_card, h17=False):
     dealer_odds = {final_total: 0 for final_total in FINAL_TOTALS}
+    no_blackjack = 1 - sum(odds for (card, odds) in next_card()
+                           if sorted([dealer_up_card, card]) == [1, 10])
     for (dealer_down_card, odds) in next_card():
         if sorted([dealer_up_card, dealer_down_card]) == [1, 10]:
-            dealer_odds[BLACKJACK] += odds
             continue
+        odds = odds / no_blackjack
         soft = dealer_up_card == 1 or dealer_down_card == 1
         for (final_total, p) in dealer_final_odds(dealer_up_card + dealer_down_card, soft, h17).items():
             dealer_odds[final_total] += odds * p
@@ -71,11 +76,11 @@ def compute_dealer_odds(dealer_up_card, h17=False):
 dealer_odds = [(dealer_up_card, compute_dealer_odds(dealer_up_card)) for dealer_up_card in range(1,11)]
 
 def print_dealer_odds(dealer_odds):
-    names = {BUST: 'bust', BLACKJACK: 'BJ'}
-    columns = list(range(17,22)) + [BLACKJACK, BUST]
+    names = {BUST: 'bust'}
+    columns = list(range(17,22)) + [BUST]
     print('up  ' + ''.join('%9s' % names.get(c, c) for c in columns))
     for (up, odds) in dealer_odds:
         print('%-4s' % ('A' if up == 1 else up) + ''.join('%9.5f' % float(odds[c]) for c in columns))
 
-print('Dealer final-total odds, infinite deck, dealer stands on soft 17')
+print('Dealer final-total odds, infinite deck, dealer stands on soft 17, given no dealer blackjack')
 print_dealer_odds(dealer_odds)
