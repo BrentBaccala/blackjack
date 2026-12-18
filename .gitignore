@@ -1,1 +1,3 @@
 *.sage.py
+*.sobj
+*.log
