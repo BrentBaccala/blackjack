@@ -113,13 +113,75 @@ def y_samples(c):
     eps = (U - L) * 1e-9
     return [L + eps + (U - L - 2 * eps) * i / (n - 1) for i in range(n)]
 
-CLIPS = [0]
+# Everything is clipped to its panel here, in the geometry, rather than with
+# an SVG clipPath: ImageMagick's own SVG renderer (convert x.svg x.gif)
+# ignores clipPath and would draw the whole solved rectangle.
 
-def clip_open(panel, svg):
-    # clip what follows to the panel's square
-    CLIPS[0] += 1
-    svg.append('<clipPath id="clip%d"><rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/></clipPath><g clip-path="url(#clip%d)">'
-               % (CLIPS[0], panel.x0, panel.y0, panel.w, panel.h, CLIPS[0]))
+def clip_polygon(pts, panel):
+    # Sutherland-Hodgman against the panel's square (pixel coordinates)
+    (x0, y0, x1, y1) = (panel.x0, panel.y0, panel.x0 + panel.w, panel.y0 + panel.h)
+    edges = [(lambda p: p[0] >= x0, lambda p, q: (x0, p[1] + (q[1] - p[1]) * (x0 - p[0]) / (q[0] - p[0]))),
+             (lambda p: p[0] <= x1, lambda p, q: (x1, p[1] + (q[1] - p[1]) * (x1 - p[0]) / (q[0] - p[0]))),
+             (lambda p: p[1] >= y0, lambda p, q: (p[0] + (q[0] - p[0]) * (y0 - p[1]) / (q[1] - p[1]), y0)),
+             (lambda p: p[1] <= y1, lambda p, q: (p[0] + (q[0] - p[0]) * (y1 - p[1]) / (q[1] - p[1]), y1))]
+    for (inside, cut) in edges:
+        out = []
+        for (i, q) in enumerate(pts):
+            p = pts[i - 1]
+            if inside(q):
+                if not inside(p):
+                    out.append(cut(p, q))
+                out.append(q)
+            elif inside(p):
+                out.append(cut(p, q))
+        pts = out
+        if not pts:
+            break
+    return pts
+
+def clip_polyline(pts, panel):
+    # the runs of a polyline inside the panel's square (Liang-Barsky per segment)
+    (x0, y0, x1, y1) = (panel.x0, panel.y0, panel.x0 + panel.w, panel.y0 + panel.h)
+    runs = []
+    cur = []
+    for (p, q) in zip(pts, pts[1:]):
+        (dx, dy) = (q[0] - p[0], q[1] - p[1])
+        (t0, t1) = (0.0, 1.0)
+        ok = True
+        for (pp, qq) in ((-dx, p[0] - x0), (dx, x1 - p[0]), (-dy, p[1] - y0), (dy, y1 - p[1])):
+            if pp == 0:
+                if qq < 0:
+                    ok = False
+                    break
+            else:
+                r = qq / pp
+                if pp < 0:
+                    t0 = max(t0, r)
+                else:
+                    t1 = min(t1, r)
+        if not ok or t0 > t1:
+            if len(cur) > 1:
+                runs.append(cur)
+            cur = []
+            continue
+        a = (p[0] + t0 * dx, p[1] + t0 * dy)
+        b = (p[0] + t1 * dx, p[1] + t1 * dy)
+        if not cur or t0 > 0:
+            if len(cur) > 1:
+                runs.append(cur)
+            cur = [a]
+        cur.append(b)
+        if t1 < 1:
+            runs.append(cur)
+            cur = []
+    if len(cur) > 1:
+        runs.append(cur)
+    return runs
+
+def polygon(svg, pts, panel, fill, extra=''):
+    pts = clip_polygon(pts, panel)
+    if len(pts) >= 3:
+        svg.append('<polygon points="%s" fill="%s"%s/>' % (' '.join('%.1f,%.1f' % pt for pt in pts), fill, extra))
 
 class Panel:
     def __init__(self, x0, y0, w, h):
@@ -135,9 +197,9 @@ def draw_regions(panel, get_packed, svg):
     # Consecutive cells with the same plays in the same order are one region
     # each (the boundary curves are continuous across cells, even where
     # their polynomial changes), so they are drawn as one polygon per play.
-    clip_open(panel, svg)
-    svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="url(#unsolved)"/>'
-               % (panel.x0, panel.y0, panel.w, panel.h))
+    if sol.get('partial'):
+        svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="url(#unsolved)"/>'
+                   % (panel.x0, panel.y0, panel.w, panel.h))
     groups = []
     for c in cells:
         if c['U'] <= VY0 or c['L'] >= VY1:
@@ -152,8 +214,8 @@ def draw_regions(panel, get_packed, svg):
     for (sig, members) in groups:
         (L, U) = (members[0][0]['L'], members[-1][0]['U'])
         if len(sig) == 1:
-            svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>'
-                       % (panel.x0, panel.Y(U), panel.w, panel.Y(L) - panel.Y(U), COLORS[sig[0]]))
+            polygon(svg, [(panel.x0, panel.Y(L)), (panel.x0, panel.Y(U)), (panel.x0 + panel.w, panel.Y(U)),
+                          (panel.x0 + panel.w, panel.Y(L))], panel, COLORS[sig[0]])
             continue
         ys = []
         xs = [[] for _ in sig[1:]]
@@ -172,13 +234,12 @@ def draw_regions(panel, get_packed, svg):
                   [(panel.X(left[-1]), panel.Y(U)), (panel.X(right[-1]), panel.Y(U))] + \
                   [(panel.X(right[i]), panel.Y(ys[i])) for i in reversed(range(len(ys)))] + \
                   [(panel.X(right[0]), panel.Y(L))]
-            svg.append('<polygon points="%s" fill="%s" stroke="%s" stroke-width="0.25"/>'
-                       % (' '.join('%.1f,%.1f' % pt for pt in pts), COLORS[v], COLORS[v]))
+            polygon(svg, pts, panel, COLORS[v], ' stroke="%s" stroke-width="0.25"' % COLORS[v])
         for line in xs:
-            edges.append(' '.join('%.1f,%.1f' % (panel.X(line[i]), panel.Y(ys[i])) for i in range(len(ys))))
+            edges += clip_polyline([(panel.X(line[i]), panel.Y(ys[i])) for i in range(len(ys))], panel)
     for e in edges:
-        svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5"/>' % e)
-    svg.append('</g>')
+        svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5"/>'
+                   % ' '.join('%.1f,%.1f' % pt for pt in e))
     guides(panel, svg)
 
 def guides(panel, svg):
@@ -253,8 +314,8 @@ def axes(panel):
                        % (panel.X(xv), panel.y0 + panel.h + 14, '0' if xv == 0 else '%+g' % float(xv)))
     for yv in srange(ceil(VY0), floor(VY1) + 1):
         svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%s</text>' % (panel.x0 - 5, panel.Y(yv) + 4, yv))
-    svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle" transform="rotate(-90 %.1f %.1f)">ace density (aces per deck)</text>'
-               % (panel.x0 - 26, panel.y0 + panel.h / 2, panel.x0 - 26, panel.y0 + panel.h / 2))
+    svg.append('<text font-size="12" text-anchor="middle" transform="translate(%.1f %.1f) rotate(-90)">ace density (aces per deck)</text>'
+               % (panel.x0 - 26, panel.y0 + panel.h / 2))
 
 big = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Overall EV of the game</text>' % (side_x, sy))
@@ -277,14 +338,13 @@ for (code, desc) in [('+', 'player ahead'), ('-', 'house ahead')]:
 sy += 26
 ins = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Insurance (dealer shows an ace)</text>' % (side_x, sy))
-clip_open(ins, svg)
 yl = [float(YMIN), float(YMAX)]
 xl = [2 * v - 16.0 / 3 for v in yl]
 svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>' % (ins.x0, ins.y0, ins.w, ins.h, COLORS['-']))
 pts = [(ins.X(xl[0]), ins.Y(yl[0])), (ins.X(xl[1]), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[0]))]
-svg.append('<polygon points="%s" fill="%s"/>' % (' '.join('%.1f,%.1f' % pt for pt in pts), COLORS['+']))
-svg.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#222" stroke-width="0.5"/>' % (pts[0] + pts[1]))
-svg.append('</g>')
+polygon(svg, pts, ins, COLORS['+'])
+for run in clip_polyline([pts[0], pts[1]], ins):
+    svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5"/>' % ' '.join('%.1f,%.1f' % pt for pt in run))
 guides(ins, svg)
 axes(ins)
 sy = ins.y0 + ins.h + 50
