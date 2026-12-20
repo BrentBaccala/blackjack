@@ -1,7 +1,7 @@
 // Run from ~/blackjack with:  node --test
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { window5, aceChoices } = require('../www/quiz.js');
+const { window5, aceChoices, roundAceChoices, roundScore } = require('../www/quiz.js');
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 // Every window a quiz can produce, one per possible random draw.
@@ -69,4 +69,20 @@ test('aces: every window contains the answer and stays >= 0', () => {
         assert.ok(w[0] >= 0);
         assert.ok(w[4] <= Math.max(4 * d, c));
       }
+});
+
+test('roundScore: format TOTAL[+N|-N|-even]-and-ACES|none', () => {
+  assert.equal(roundScore(5, 1, 0), '5+1-and-none');
+  assert.equal(roundScore(7, 0, 1), '7-even-and-1');
+  assert.equal(roundScore(6, -2, 2), '6-2-and-2');
+  assert.equal(roundScore(4, 0, 0), '4-even-and-none');
+  assert.equal(roundScore(12, 5, 3), '12+5-and-3');
+  assert.equal(roundScore(9, -4, 0), '9-4-and-none');
+});
+
+test('roundAceChoices: fixed 0..4, slides just enough past 4', () => {
+  for (let c = 0; c <= 4; c++)
+    assert.deepEqual(allWindows(r => roundAceChoices(c, r)), [[0, 1, 2, 3, 4]]);
+  assert.deepEqual(allWindows(r => roundAceChoices(5, r)), [[1, 2, 3, 4, 5]]);
+  assert.deepEqual(allWindows(r => roundAceChoices(6, r)), [[2, 3, 4, 5, 6]]);
 });

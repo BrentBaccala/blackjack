@@ -33,7 +33,21 @@
     return window5(correct, randInt, 0, Math.max(4 * decks, correct));
   }
 
-  const api = { window5, aceChoices };
+  // 'Aces this round?' window: fixed at 0..4 unless the round saw more than
+  // 4 aces, then it slides just far enough to include the answer.
+  function roundAceChoices(correct, randInt) {
+    return aceChoices(correct, 1, randInt);
+  }
+
+  // Round score: TOTAL, the Hi-Lo sum as +N / -N attached directly (or
+  // '-even' when 0), then '-and-' and the aces (or 'none').
+  //   roundScore(5, 1, 0) -> '5+1-and-none'   roundScore(7, 0, 1) -> '7-even-and-1'
+  function roundScore(cards, count, aces) {
+    const c = count > 0 ? '+' + count : count < 0 ? '-' + (-count) : '-even';
+    return cards + c + '-and-' + (aces ? String(aces) : 'none');
+  }
+
+  const api = { window5, aceChoices, roundAceChoices, roundScore };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.BJQuiz = api;
 })(this);

@@ -9,6 +9,8 @@
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
   const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
   const TRACK_ACES = params.get('aces') === '1';                                 // ask 'Aces seen?'
+  const SHOW_ROUND = params.get('rscore') === '1';    // log the round score after each round
+  const QUIZ_ROUND = params.get('rquiz') === '1';     // ask cards / count / aces this round
   // Grade against the 4+ deck tables whatever the number of decks dealt.
   const MULTI_STRATEGY = params.has('decks') ? params.get('multi') === '1' : true;
   const STRATEGY_DECKS = MULTI_STRATEGY ? Math.max(4, DECKS) : DECKS;
@@ -23,7 +25,7 @@
   const ACTION_PAST = { H: 'hit', S: 'stood', D: 'doubled', P: 'split' };
 
   const { basicStrategy, handTotal, cardValue, isPair } = window.BJ;
-  const { window5, aceChoices } = window.BJQuiz;
+  const { window5, aceChoices, roundAceChoices, roundScore } = window.BJQuiz;
   const T = window.BJTable;
 
   // Table configuration: seat 1 (screen left) .. seat 5 (screen right).
@@ -78,6 +80,7 @@
     seen: 0,                // cards turned face up so far
     rc: 0,                  // Hi-Lo running count of cards seen
     aces: 0,                // aces turned face up so far
+    round: { seen: 0, rc: 0, aces: 0 },   // the same, for the current round only
     handNo: 0,
     seats: SEATS,           // table configuration, e.g. '-MHM-'
     dealer: [],             // [{rank,suit,down}]
@@ -86,7 +89,8 @@
     active: 0,              // index into hands
     busy: false,
     log: [],                // feedback history: {ok, text} or {hand: n}
-    stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0] },   // [right, wrong]
+    stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0],     // [right, wrong]
+             rseen: [0, 0], rrc: [0, 0], races: [0, 0] },
     mistakes: [],
   };
 
@@ -102,9 +106,9 @@
   }
 
   function see(c) {
-    S.seen++;
-    S.rc += hiLo(c.rank);
-    if (c.rank === 'A') S.aces++;
+    const v = hiLo(c.rank), ace = c.rank === 'A' ? 1 : 0;
+    S.seen++; S.rc += v; S.aces += ace;
+    S.round.seen++; S.round.rc += v; S.round.aces += ace;
   }
 
   function revealHole() {
@@ -233,6 +237,9 @@
       if (e.hand) {
         d.className = 'fb sep';
         d.textContent = 'Hand ' + e.hand;
+      } else if (e.round) {        // round score: information, not graded
+        d.className = 'fb round';
+        d.textContent = 'Round: ' + e.round;
       } else {
         d.className = 'fb ' + (e.ok ? 'good' : 'bad');
         d.textContent = (e.ok ? '\u2713 ' : '\u2717 ') + e.text;
@@ -275,6 +282,7 @@
     S.handNo++;
     S.dealer = [];
     S.dealerGone = false;
+    S.round = { seen: 0, rc: 0, aces: 0 };
     S.active = 0;
     S.log.push({ hand: S.handNo });
     // One hand per occupied seat, in playing order (rightmost seat first).
@@ -448,8 +456,15 @@
   }
 
   // ---------- count quiz ----------
-  // Quizzes after each hand, in order: cards seen, running count, aces seen.
+  // Quizzes after each hand, in order: this round's cards, count and aces
+  // (if 'Query user for round score'), then cards seen, running count, aces seen.
   const QUIZ = {
+    rseen: { prompt: 'Cards this round?', label: 'Round cards', fmt: String,
+             value: () => S.round.seen, choices: c => window5(c, randInt, 0) },
+    rrc:   { prompt: 'Count this round?', label: 'Round count', fmt: fmtSigned,
+             value: () => S.round.rc, choices: c => window5(c, randInt) },
+    races: { prompt: 'Aces this round?', label: 'Round aces', fmt: String,
+             value: () => S.round.aces, choices: c => roundAceChoices(c, randInt) },
     seen: { prompt: 'Cards seen so far?', label: 'Cards seen', fmt: String,
             value: () => S.seen, choices: c => window5(c, randInt, 0) },
     rc:   { prompt: 'Running count?', label: 'Count', fmt: fmtSigned,
@@ -457,7 +472,8 @@
     aces: { prompt: 'Aces seen?', label: 'Aces', fmt: String,
             value: () => S.aces, choices: c => aceChoices(c, DECKS, randInt) },
   };
-  const QUIZ_ORDER = [TRACK_SEEN && 'seen', 'rc', TRACK_ACES && 'aces'].filter(Boolean);
+  const QUIZ_ORDER = [QUIZ_ROUND && 'rseen', QUIZ_ROUND && 'rrc', QUIZ_ROUND && 'races',
+                      TRACK_SEEN && 'seen', 'rc', TRACK_ACES && 'aces'].filter(Boolean);
 
   function askCount(kind) {
     const q = QUIZ[kind];
@@ -492,6 +508,8 @@
   }
 
   function endOfHand() {
+    // After the quizzes, so the score line never gives an answer away.
+    if (SHOW_ROUND) S.log.push({ round: roundScore(S.round.seen, S.round.rc, S.round.aces) });
     if (S.shoeDone) return summary();
     newHand();
   }
@@ -511,6 +529,8 @@
       S.seen + ' cards seen' + (TRACK_ACES ? ', ' + S.aces + (S.aces === 1 ? ' ace' : ' aces') : '') +
       '. Final running count ' + fmtSigned(S.rc) + '.</p>' +
       '<table><thead><tr><th></th><th>✓</th><th>✗</th><th></th></tr></thead><tbody>' +
+      (QUIZ_ROUND ? row('Cards this round', S.stats.rseen) + row('Count this round', S.stats.rrc) +
+                    row('Aces this round', S.stats.races) : '') +
       (TRACK_SEEN ? row('Cards seen', S.stats.seen) : '') +
       row('Running count', S.stats.rc) +
       (TRACK_ACES ? row('Aces seen', S.stats.aces) : '') +

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5d2e">
 <title>Blackjack Trainer</title>
-<link rel="stylesheet" href="style.css?v=20261220160201">
+<link rel="stylesheet" href="style.css?v=20261220170403">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
 </head>
 <body class="launch">
@@ -48,6 +48,10 @@
         <span>Track total count</span></label>
       <label class="check"><input type="checkbox" name="aces" value="1">
         <span>Track aces</span></label>
+      <label class="check"><input type="checkbox" name="rscore" value="1">
+        <span>Show score after each round</span></label>
+      <label class="check"><input type="checkbox" name="rquiz" value="1">
+        <span>Query user for round score</span></label>
       <label class="check"><input type="checkbox" name="bs" value="1" checked>
         <span>Basic-strategy feedback</span></label>
       <label class="check"><input type="checkbox" name="bustfade" value="1">
@@ -76,13 +80,13 @@
     </ul>
   </details>
 </main>
-<script src="strategy.js?v=20261220160201"></script>
-<script src="table.js?v=20261220160201"></script>
+<script src="strategy.js?v=20261220170403"></script>
+<script src="table.js?v=20261220170403"></script>
 <script>
 // Remember the last settings used.
 (function () {
   const form = document.getElementById('settings');
-  const BOXES = ['multi', 'h17', 'seen', 'aces', 'bs', 'bustfade'];
+  const BOXES = ['multi', 'h17', 'seen', 'aces', 'rscore', 'rquiz', 'bs', 'bustfade'];
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem('bj-settings')); } catch (e) {}
   if (saved) {
