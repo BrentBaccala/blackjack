@@ -12,6 +12,9 @@
   // Grade against the 4+ deck tables whatever the number of decks dealt.
   const MULTI_STRATEGY = params.has('decks') ? params.get('multi') === '1' : true;
   const STRATEGY_DECKS = MULTI_STRATEGY ? Math.max(4, DECKS) : DECKS;
+  const BUST_FADE = params.get('bustfade') === '1';   // busted cards vanish after 1 s
+  const BUST_FADE_MS = 1000;
+  const MACHINE_MS = 500;                              // a machine player's pause per action
 
   const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
   const SUITS = ['S', 'H', 'D', 'C'];
@@ -21,6 +24,14 @@
 
   const { basicStrategy, handTotal, cardValue, isPair } = window.BJ;
   const { window5, aceChoices } = window.BJQuiz;
+  const T = window.BJTable;
+
+  // Table configuration: seat 1 (screen left) .. seat 5 (screen right).
+  const SEATS = T.parseSeats(params.get('seats'));
+  const OCCUPIED = T.occupiedSeats(SEATS);           // screen order
+  const SEATED = OCCUPIED.length > 1;                 // more than one seat: seated layout
+  const HUMAN_SEATS = OCCUPIED.filter(i => SEATS[i] === 'H').length;
+  const STRAT = { decks: STRATEGY_DECKS, h17: H17 };
 
   // ---------- helpers ----------
   function randInt(n) {            // uniform 0..n-1
@@ -55,7 +66,7 @@
 
   const sleep = ms => new Promise(res => setTimeout(res, ms));
   const $ = id => document.getElementById(id);
-  const isBlackjack = cards => cards.length === 2 && handTotal(cards).total === 21;
+  const isBlackjack = T.isBlackjack;
   const rankLabel = r => (r === 'T' ? '10' : r);
   const upLabel = r => (cardValue(r) === 10 ? '10' : r);
   const fmtSigned = n => (n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0');
@@ -68,9 +79,11 @@
     rc: 0,                  // Hi-Lo running count of cards seen
     aces: 0,                // aces turned face up so far
     handNo: 0,
+    seats: SEATS,           // table configuration, e.g. '-MHM-'
     dealer: [],             // [{rank,suit,down}]
-    hands: [],              // player hands
-    active: 0,
+    dealerGone: false,      // dealer busted and the cards were taken away
+    hands: [],              // every hand on the table, in playing order: {seat, cards, ...}
+    active: 0,              // index into hands
     busy: false,
     log: [],                // feedback history: {ok, text} or {hand: n}
     stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0] },   // [right, wrong]
@@ -118,38 +131,92 @@
     return el;
   }
 
+  // Per-seat view of the hands (debugging): {seatIndex: [hand, ...]}.
+  Object.defineProperty(S, 'bySeat', {
+    enumerable: true,
+    get() {
+      const o = {};
+      for (const i of OCCUPIED) o[i + 1] = S.hands.filter(h => h.seat === i);
+      return o;
+    },
+  });
+
+  function handEl(h, i, active) {
+    const wrap = document.createElement('div');
+    wrap.className = 'phand';
+    if (active && i === S.active && !h.done) wrap.classList.add('active');
+    const cards = document.createElement('div');
+    cards.className = 'hand' + (SEATED ? ' cascade' : '') + (h.cards.length > 4 ? ' long' : '');
+    if (h.gone) {                 // busted and taken away (bust timer)
+      cards.classList.add('gone');
+      cards.replaceChildren(goneNote());
+    } else {
+      cards.replaceChildren(...h.cards.map(cardEl));
+    }
+    const lab = document.createElement('div');
+    lab.className = 'hlabel';
+    lab.textContent = h.doubled ? (SEATED ? 'dbl' : 'doubled') : '';
+    if (h.result && !h.gone) {
+      const r = document.createElement('span');
+      r.className = 'result ' + h.result.cls;
+      r.textContent = h.result.text;
+      lab.appendChild(r);
+    }
+    wrap.append(cards, lab);
+    return wrap;
+  }
+
+  function goneNote() {
+    const note = document.createElement('div');
+    note.className = 'gone-note';
+    note.textContent = 'Bust';
+    return note;
+  }
+
   function render() {
     $('handno').textContent = S.handNo ? 'Hand ' + S.handNo : '';
 
     const dh = $('dealer-hand');
-    dh.replaceChildren(...S.dealer.map(cardEl));
+    if (S.dealerGone) {
+      dh.replaceChildren(goneNote());
+    } else {
+      dh.replaceChildren(...S.dealer.map(cardEl));
+    }
     dh.classList.toggle('long', S.dealer.length > 4);
 
     const ph = $('player-hands');
-    ph.classList.toggle('multi', S.hands.length > 1);
-    ph.classList.toggle('many', S.hands.length > 2);
-    ph.replaceChildren(...S.hands.map((h, i) => {
-      const wrap = document.createElement('div');
-      wrap.className = 'phand';
-      if (S.hands.length > 1 && i === S.active && !h.done) wrap.classList.add('active');
-      const cards = document.createElement('div');
-      cards.className = 'hand' + (h.cards.length > 4 ? ' long' : '');
-      cards.replaceChildren(...h.cards.map(cardEl));
-      const lab = document.createElement('div');
-      lab.className = 'hlabel';
-      const txt = h.doubled ? 'doubled' : '';
-      lab.textContent = txt;
-      if (h.result) {
-        const r = document.createElement('span');
-        r.className = 'result ' + h.result.cls;
-        r.textContent = h.result.text;
-        lab.appendChild(r);
-      }
-      wrap.append(cards, lab);
-      return wrap;
-    }));
+    if (!SEATED) {
+      ph.classList.toggle('multi', S.hands.length > 1);
+      ph.classList.toggle('many', S.hands.length > 2);
+      ph.replaceChildren(...S.hands.map((h, i) => handEl(h, i, S.hands.length > 1)));
+    } else {
+      ph.classList.add('seated');
+      const avail = Math.min(document.documentElement.clientWidth, 600) - 20;
+      const nh = OCCUPIED.reduce((n, seat) => n + Math.max(1, S.hands.filter(h => h.seat === seat).length), 0);
+      ph.style.setProperty('--cw', T.seatCardWidth(avail, OCCUPIED.length, nh, 80) + 'px');
+      ph.replaceChildren(...OCCUPIED.map(seat => {
+        const col = document.createElement('div');
+        const mine = [];
+        S.hands.forEach((h, i) => { if (h.seat === seat) mine.push([h, i]); });
+        col.className = 'seat ' + (SEATS[seat] === 'H' ? 'human' : 'machine');
+        col.style.flexGrow = Math.max(1, mine.length);
+        const lab = document.createElement('div');
+        lab.className = 'slabel';
+        lab.innerHTML = '<span class="seatno">' + (seat + 1) + '</span>' +
+          (SEATS[seat] === 'H' ? 'You' : OCCUPIED.length >= 4 ? 'M' : 'Machine');
+        const hs = document.createElement('div');
+        hs.className = 'seathands';
+        hs.replaceChildren(...mine.map(([h, i]) => handEl(h, i, true)));
+        col.append(lab, hs);
+        return col;
+      }));
+    }
 
     renderFeedback();
+  }
+  if (SEATED) {
+    document.body.classList.add('seated');
+    window.addEventListener('resize', () => { if ($('dealer-hand')) render(); });
   }
 
   // Feedback history.  Newest entries sit at the bottom, next to the buttons;
@@ -199,21 +266,29 @@
   }
 
   // ---------- hand flow ----------
+  const newHandObj = (seat, fromSplit, splitAces) =>
+    ({ seat, cards: [], doubled: false, done: false, fromSplit, splitAces, result: null, gone: false });
+  const seatHands = h => S.hands.filter(x => x.seat === h.seat).length;
+  const seatTag = h => (HUMAN_SEATS > 1 ? 'Seat ' + (h.seat + 1) : '');
+
   async function newHand() {
     S.handNo++;
     S.dealer = [];
-    S.hands = [];
+    S.dealerGone = false;
     S.active = 0;
     S.log.push({ hand: S.handNo });
-    const hand = { cards: [], doubled: false, done: false, fromSplit: false, splitAces: false, result: null };
-    S.hands.push(hand);
+    // One hand per occupied seat, in playing order (rightmost seat first).
+    S.hands = T.dealOrder(SEATS).map(seat => newHandObj(seat, false, false));
+    const bySeat = {};
+    for (const h of S.hands) bySeat[h.seat] = h;
     setControls([]);
 
-    // player, dealer up, player, dealer hole
-    hand.cards.push(draw(true)); render(); await sleep(150);
-    S.dealer.push(draw(true)); render(); await sleep(150);
-    hand.cards.push(draw(true)); render(); await sleep(150);
-    S.dealer.push(draw(false)); render(); await sleep(150);
+    // each seat, dealer up, each seat, dealer hole
+    for (const step of T.dealSequence(SEATS)) {
+      if (step.dealer) S.dealer.push(draw(step.dealer === 'up'));
+      else bySeat[step.seat].cards.push(draw(true));
+      render(); await sleep(150);
+    }
 
     const up = cardValue(S.dealer[0].rank);
     const dealerBJ = isBlackjack(S.dealer);
@@ -221,40 +296,28 @@
       revealHole();
       return finishHand();
     }
-    if (isBlackjack(hand.cards)) {
+    for (const h of S.hands) if (isBlackjack(h.cards)) h.done = true;   // naturals are paid
+    if (S.hands.every(h => h.done)) {
       revealHole();
       return finishHand();
     }
-    promptAction();
+    S.active = -1;
+    await advance();
   }
 
   function curHand() { return S.hands[S.active]; }
 
-  function canDouble(h) { return h.cards.length === 2 && !h.splitAces; }
-  function canSplit(h) {
-    return S.hands.length < 4 && isPair(h.cards);
-  }
-  // A split hand is finished once it has two cards if it's split aces (one
-  // card only, but an ace may be re-split) or it has reached 21.
-  function splitHandDone(h) {
-    if (h.splitAces) return !canSplit(h);
-    return handTotal(h.cards).total === 21;
-  }
-
   function promptAction() {
     const h = curHand();
-    const btns = [{ label: 'Stand', onClick: () => act('S') }];
-    if (!h.splitAces) btns.push({ label: 'Hit', onClick: () => act('H') });
-    if (canDouble(h)) btns.push({ label: 'Double', onClick: () => act('D') });
-    if (canSplit(h)) btns.push({ label: 'Split', onClick: () => act('P') });
+    const btns = T.allowedActions(h, seatHands(h)).map(a => ({ label: ACTION_NAME[a], onClick: () => act(a) }));
     render();
-    setControls(btns, { cls: 'actions' });
+    setControls(btns, HUMAN_SEATS > 1 ? { cls: 'actions', prompt: seatTag(h) } : { cls: 'actions' });
   }
 
   function describe(h) {
     const up = upLabel(S.dealer[0].rank);
     const c = h.cards;
-    if (canSplit(h)) {
+    if (T.canSplit(h, seatHands(h))) {
       const v = cardValue(c[0].rank);
       const nm = v === 11 ? 'Aces' : v === 10 ? '10s' : v + 's';
       return 'pair of ' + nm + ' vs ' + up;
@@ -263,25 +326,53 @@
     return (t.soft ? 'soft ' : 'hard ') + t.total + ' vs ' + up;
   }
 
+  // A human decision: grade it, then play it.
   async function act(a) {
     if (S.busy) return;
     S.busy = true;
     const h = curHand();
 
-    const want = basicStrategy(h.cards, S.dealer[0].rank,
-      { decks: STRATEGY_DECKS, h17: H17, canDouble: canDouble(h), canSplit: canSplit(h) });
+    const want = T.strategyFor(h, S.dealer[0].rank, seatHands(h), STRAT);
     const situation = describe(h);
+    const tag = seatTag(h);
     if (a === want) {
       S.stats.bs[0]++;
     } else {
       S.stats.bs[1]++;
-      S.mistakes.push('Hand ' + S.handNo + ': You ' + ACTION_PAST[a] + ' on ' + situation +
-                      '; basic strategy: ' + ACTION_NAME[want]);
+      S.mistakes.push('Hand ' + S.handNo + (tag ? ', ' + tag.toLowerCase() : '') + ': You ' +
+                      ACTION_PAST[a] + ' on ' + situation + '; basic strategy: ' + ACTION_NAME[want]);
     }
-    if (BS_FEEDBACK) addLog(a === want, a === want ? ACTION_NAME[a]
-                                     : ACTION_NAME[a] + '; should have ' + ACTION_NAME[want]);
+    if (BS_FEEDBACK) addLog(a === want, (tag ? tag + ': ' : '') + (a === want ? ACTION_NAME[a]
+                                     : ACTION_NAME[a] + '; should have ' + ACTION_NAME[want]));
     setControls([]);
+    await perform(h, a);
+    S.busy = false;
+    await advance();
+  }
 
+  // A machine player's decision: basic strategy, not graded.
+  async function machineAct() {
+    const h = curHand();
+    render();
+    await sleep(MACHINE_MS);
+    await perform(h, T.machineAction(h, S.dealer[0].rank, seatHands(h), STRAT));
+    await advance();
+  }
+
+  // If the hand just busted: with the bust timer on, leave the cards up for
+  // a second, then take them away (the place still says Bust).
+  async function bustCheck(h) {
+    if (!BUST_FADE || !T.isBust(h.cards)) return false;
+    h.result = { text: 'Bust', cls: 'lose' };
+    render();
+    await sleep(BUST_FADE_MS);
+    h.gone = true;
+    render();
+    return true;
+  }
+
+  // Carry out action a on hand h (same rules for humans and machines).
+  async function perform(h, a) {
     if (a === 'S') {
       h.done = true;
     } else if (a === 'H') {
@@ -295,35 +386,37 @@
     } else if (a === 'P') {
       const second = h.cards.pop();
       const aces = h.cards[0].rank === 'A';
-      const nh = { cards: [second], doubled: false, done: false, fromSplit: true, splitAces: aces, result: null };
+      const nh = newHandObj(h.seat, true, aces);
+      nh.cards.push(second);
       h.fromSplit = true;
       h.splitAces = aces;
       S.hands.splice(S.active + 1, 0, nh);
       render(); await sleep(200);
       h.cards.push(draw(true));
-      if (splitHandDone(h)) h.done = true;
+      if (T.splitHandDone(h, seatHands(h))) h.done = true;
     }
+    if (await bustCheck(h)) return;
     render();
     await sleep(200);
-    S.busy = false;
-    await advance();
   }
 
-  // Move to the next unfinished player hand, or to the dealer.
+  // Move to the next unfinished hand (any seat), or to the dealer.
   async function advance() {
-    while (S.active < S.hands.length && curHand().done) {
+    while (S.active < S.hands.length && (S.active < 0 || curHand().done)) {
       S.active++;
       if (S.active < S.hands.length) {
         const h = curHand();
         if (h.cards.length === 1) {       // second hand of a split gets its card now
           render(); await sleep(200);
           h.cards.push(draw(true));
-          if (splitHandDone(h)) h.done = true;
+          if (T.splitHandDone(h, seatHands(h))) h.done = true;
           render(); await sleep(200);
         }
       }
     }
-    if (S.active < S.hands.length) return promptAction();
+    if (S.active < S.hands.length) {
+      return SEATS[curHand().seat] === 'M' ? machineAct() : promptAction();
+    }
     await dealerPlay();
   }
 
@@ -332,13 +425,15 @@
     revealHole();
     render();
     await sleep(400);
-    const anyLive = S.hands.some(h => handTotal(h.cards).total <= 21);
-    if (anyLive) {
-      for (;;) {
-        const t = handTotal(S.dealer);
-        if (t.total > 17 || (t.total === 17 && !(H17 && t.soft))) break;
+    if (T.dealerShouldDraw(S.hands)) {
+      while (T.dealerHits(S.dealer, H17)) {
         S.dealer.push(draw(true));
         render();
+        if (BUST_FADE && T.isBust(S.dealer)) {
+          await sleep(BUST_FADE_MS);
+          S.dealerGone = true;
+          break;
+        }
         await sleep(450);
       }
     }
@@ -347,22 +442,7 @@
 
   function finishHand() {
     S.active = -1;
-    const d = handTotal(S.dealer).total;
-    const dealerBJ = isBlackjack(S.dealer);
-    for (const h of S.hands) {
-      const p = handTotal(h.cards).total;
-      const pBJ = isBlackjack(h.cards) && !h.fromSplit;
-      let res;
-      if (pBJ && dealerBJ) res = { text: 'Push', cls: 'push' };
-      else if (pBJ) res = { text: 'Blackjack!', cls: 'win' };
-      else if (dealerBJ) res = { text: 'Dealer blackjack', cls: 'lose' };
-      else if (p > 21) res = { text: 'Bust', cls: 'lose' };
-      else if (d > 21) res = { text: 'Win', cls: 'win' };
-      else if (p > d) res = { text: 'Win', cls: 'win' };
-      else if (p < d) res = { text: 'Lose', cls: 'lose' };
-      else res = { text: 'Push', cls: 'push' };
-      h.result = res;
-    }
+    for (const h of S.hands) h.result = T.handResult(h, S.dealer);
     render();
     askCount(QUIZ_ORDER[0]);
   }
@@ -427,6 +507,7 @@
       '<div class="summary">' +
       '<h1>Shoe complete</h1>' +
       '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + ' hands, ' +
+      (SEATED ? 'table ' + SEATS + ', ' : '') +
       S.seen + ' cards seen' + (TRACK_ACES ? ', ' + S.aces + (S.aces === 1 ? ' ace' : ' aces') : '') +
       '. Final running count ' + fmtSigned(S.rc) + '.</p>' +
       '<table><thead><tr><th></th><th>✓</th><th>✗</th><th></th></tr></thead><tbody>' +

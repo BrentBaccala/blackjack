@@ -56,6 +56,19 @@ label.check input { width: 24px; height: 24px; accent-color: var(--gold); }
   background: var(--gold); color: #222;
   font-size: 1.3rem; font-weight: 700; text-align: center; text-decoration: none;
 }
+.big:disabled { opacity: .45; }
+.seats-cfg { display: flex; gap: 8px; }
+.seats-cfg button {
+  flex: 1; padding: 12px 0; border-radius: 10px;
+  font-size: 1.3rem; font-weight: 700; cursor: pointer;
+  border: 2px solid transparent;
+}
+.seats-cfg .seat-empty   { background: rgba(0,0,0,.25); color: rgba(244,241,232,.55); border-style: dashed; border-color: rgba(255,255,255,.25); }
+.seats-cfg .seat-machine { background: #3d6fb6; color: #fff; }
+.seats-cfg .seat-human   { background: var(--gold); color: #222; }
+.seats-cfg button:focus-visible { outline: 2px solid #fff; }
+.seats-help { margin: 8px 0 0; font-size: .85rem; opacity: .75; line-height: 1.35; }
+.seats-hint { margin: 6px 0 0; color: #ff9b9b; font-weight: 600; }
 .big.secondary { background: rgba(0,0,0,.3); color: var(--ink); }
 .rules { margin-top: 22px; opacity: .9; }
 .rules summary { cursor: pointer; font-weight: 600; }
@@ -91,6 +104,39 @@ body.table { overflow: hidden; }
   padding: 4px; border-radius: 10px; border: 2px solid transparent;
 }
 .phand.active { border-color: var(--gold); background: rgba(0,0,0,.12); }
+.hand.gone { min-width: var(--cw); }
+.gone-note {
+  align-self: center; padding: 0 10px;
+  font-weight: 700; font-size: 1.1rem; color: var(--bad);
+}
+
+/* Seated layout (more than one occupied seat): seat 1 at the left ... seat 5
+   at the right; seats share the width in proportion to their hands (flex-grow
+   is set from JS) and game.js sets --cw on .hands from seatCardWidth(). */
+body.seated #player-area > .label { display: none; }
+body.seated #dealer-area { --cw: min(18vw, 84px); }
+.hands.seated { flex-wrap: nowrap; gap: 6px; align-items: flex-start; }
+.seat { flex: 1 1 0; min-width: 0; }
+.slabel {
+  font-size: .8rem; font-weight: 600; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; margin-bottom: 3px; opacity: .9;
+}
+.seat.machine .slabel { opacity: .6; }
+.seatno {
+  display: inline-block; min-width: 1.3em; margin-right: 4px; padding: 0 3px;
+  border-radius: 6px; text-align: center; background: rgba(0,0,0,.3);
+}
+.seat.human .seatno { background: var(--gold); color: #222; }
+.seathands { display: flex; gap: 4px; }
+.seathands .phand { flex: none; }
+.seated .hlabel { font-size: .8rem; margin-top: 3px; white-space: nowrap; }
+.seated .result { margin-left: 3px; }
+/* cascaded hands: each card drops half a card-width, corners stay readable */
+.hand.cascade { flex-direction: column; }
+.hand.cascade .gone-note { align-self: stretch; text-align: center; padding: 0; margin-top: calc(var(--cw) * 0.5); }
+.hand.cascade .card + .card { margin-left: 0; margin-top: calc(var(--cw) * -0.9); }
+.hand.cascade.long .card + .card { margin-left: 0; margin-top: calc(var(--cw) * -1.0); }
+
 .hlabel { margin-top: 6px; min-height: 1.3em; font-size: 1rem; }
 .result { margin-left: 8px; font-weight: 700; }
 .result.win { color: var(--good); }
