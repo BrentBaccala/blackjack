@@ -11,7 +11,7 @@
 # deck): blue = ace-rich, red = ace-poor, clamped at 2 and 6 (the range
 # ace_strategy.sage solves).  The lines of constant y are straight: a =
 # 4D - y (D - n/52), all through the end of the shoe (52D, 4D); they are
-# drawn at y = 3, 3.5, 4, 4.5, 5 (the range of the strategy posters).  The
+# drawn every 0.5 from y = 5 down to 0 (y = 0: every ace seen, the top row).  The
 # last quarter deck is left off: y swings wildly as the cards run out.
 #
 # usage: ace_density_chart.py [out-basename]   (writes .svg, .pdf, .png)
@@ -25,7 +25,7 @@ from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
 
 base = sys.argv[1] if len(sys.argv) > 1 else 'ace_density'
 DECKS = [1, 2, 4, 6, 8]
-LINES = [3.0, 3.5, 4.0, 4.5, 5.0]
+LINES = [5.0 - 0.5 * k for k in range(11)]      # 5, 4.5, ..., 0
 # the dataviz default diverging pair: blue <-> red through a neutral gray
 CMAP = LinearSegmentedColormap.from_list('div', ['#257de0', '#efefef', '#ec4647'][::-1])
 NORM = TwoSlopeNorm(vmin=2, vcenter=4, vmax=6)
@@ -73,8 +73,8 @@ for (ax, D) in zip(axes, DECKS):
 cax = fig.add_axes([0.13, 0.055, 0.83, 0.012])
 cb = fig.colorbar(mesh, cax=cax, orientation='horizontal',
                   ticks=[2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6])
-cb.set_label('aces per deck remaining (ace density); blue = ace-rich, red = ace-poor; '
-             'lines at 3, 3.5, 4 (solid), 4.5, 5', color=INK)
+cb.set_label('aces per deck remaining (ace density); blue = ace-rich, red = ace-poor\n'
+             'dashed lines every 0.5 from 5 down to 0, 4 solid', color=INK)
 cb.outline.set_edgecolor(MUTED)
 fig.suptitle('Aces per deck remaining, from cards seen and aces seen', fontsize=15, fontweight='bold',
              color=INK, y=0.975)
