@@ -3,7 +3,8 @@
 #
 # Draw the solution saved by ace_strategy.sage as an SVG: one square for
 # each cell of the strategy chart (hand by dealer up card), each square the
-# (x, y) rectangle of Hi-Lo true count x (across) by ace true count y (up),
+# (x, y) rectangle of Hi-Lo true count x (across) by ace density y (aces per
+# deck remaining, up), clipped to the view --xrange by --yrange,
 # colored by the best play.  The colors are the strategy chart's in
 # www/style.css.  A larger square shows where the whole game has a positive
 # expected value.
@@ -22,11 +23,18 @@ parser = argparse.ArgumentParser(description='Draw the ace_strategy.sage solutio
 parser.add_argument('--solution', default='ace_strategy.sobj', help='solution file (default ace_strategy.sobj)')
 parser.add_argument('--out', default='ace_strategy.svg', help='SVG file to write (default ace_strategy.svg)')
 parser.add_argument('--samples', type=int, default=160,
-                    help='points per boundary curve over the whole y-range (default 160)')
+                    help='points per boundary curve over the y-range shown (default 160)')
+parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
+parser.add_argument('--yrange', default='3,5', help='ace density range shown (default 3,5)')
+parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL printed at the foot')
 args = parser.parse_args(sys.argv[1:])
 
 sol = load(args.solution)
 (YMIN, YMAX) = (sol['YMIN'], sol['YMAX'])
+# the view: the part of the solved rectangle drawn; everything is clipped to it
+(VX0, VX1) = [QQ(sage_eval(v)) for v in args.xrange.split(',')]
+(VY0, VY1) = [QQ(sage_eval(v)) for v in args.yrange.split(',')]
+assert XMIN <= VX0 < VX1 <= XMAX and YMIN <= VY0 < VY1 <= YMAX, 'view outside the solved rectangle'
 names = sol['ROW_NAMES']
 cells = sol['cells']
 
@@ -101,17 +109,25 @@ def y_samples(c):
     # sample y values across the cell, just inside its ends (curves may meet
     # at the ends)
     (L, U) = (float(c['L']), float(c['U']))
-    n = max(2, int(ceil(args.samples * (U - L) / float(YMAX - YMIN))) + 1)
+    n = max(2, int(ceil(args.samples * (U - L) / float(VY1 - VY0))) + 1)
     eps = (U - L) * 1e-9
     return [L + eps + (U - L - 2 * eps) * i / (n - 1) for i in range(n)]
+
+CLIPS = [0]
+
+def clip_open(panel, svg):
+    # clip what follows to the panel's square
+    CLIPS[0] += 1
+    svg.append('<clipPath id="clip%d"><rect x="%.2f" y="%.2f" width="%.2f" height="%.2f"/></clipPath><g clip-path="url(#clip%d)">'
+               % (CLIPS[0], panel.x0, panel.y0, panel.w, panel.h, CLIPS[0]))
 
 class Panel:
     def __init__(self, x0, y0, w, h):
         (self.x0, self.y0, self.w, self.h) = (x0, y0, w, h)
     def X(self, xv):
-        return self.x0 + (float(xv) - float(XMIN)) / float(XMAX - XMIN) * self.w
+        return self.x0 + (float(xv) - float(VX0)) / float(VX1 - VX0) * self.w
     def Y(self, yv):
-        return self.y0 + self.h - (float(yv) - float(YMIN)) / float(YMAX - YMIN) * self.h
+        return self.y0 + self.h - (float(yv) - float(VY0)) / float(VY1 - VY0) * self.h
 
 def draw_regions(panel, get_packed, svg):
     # get_packed(c): the packed PW of this panel for the y-cell c.  In a
@@ -119,10 +135,13 @@ def draw_regions(panel, get_packed, svg):
     # Consecutive cells with the same plays in the same order are one region
     # each (the boundary curves are continuous across cells, even where
     # their polynomial changes), so they are drawn as one polygon per play.
+    clip_open(panel, svg)
     svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="url(#unsolved)"/>'
                % (panel.x0, panel.y0, panel.w, panel.h))
     groups = []
     for c in cells:
+        if c['U'] <= VY0 or c['L'] >= VY1:
+            continue
         packed = get_packed(c)
         sig = tuple(packed[1])
         if groups and groups[-1][0] == sig and float(groups[-1][1][-1][0]['U']) == float(c['L']):
@@ -159,11 +178,15 @@ def draw_regions(panel, get_packed, svg):
             edges.append(' '.join('%.1f,%.1f' % (panel.X(line[i]), panel.Y(ys[i])) for i in range(len(ys))))
     for e in edges:
         svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5"/>' % e)
-    # guides at x = 0 and y = 4
-    if XMIN < 0 < XMAX:
+    svg.append('</g>')
+    guides(panel, svg)
+
+def guides(panel, svg):
+    # the dashed guides at x = 0 and y = 4, and the frame
+    if VX0 < 0 < VX1:
         svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
                    % (panel.X(0), panel.y0, panel.X(0), panel.y0 + panel.h))
-    if YMIN < 4 < YMAX:
+    if VY0 < 4 < VY1:
         svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
                    % (panel.x0, panel.Y(4), panel.x0 + panel.w, panel.Y(4)))
     svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
@@ -172,7 +195,7 @@ def draw_regions(panel, get_packed, svg):
 SQ = 58          # square size
 GAP = 5
 LEFT = 74
-TOP = 64
+TOP = 56
 SECTION_GAP = 22
 cols = len(UPS)
 row_y = []
@@ -197,10 +220,7 @@ svg.append('<defs><pattern id="unsolved" width="6" height="6" patternUnits="user
            'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ddd"/>'
            '<line x1="0" y1="0" x2="0" y2="6" stroke="#999" stroke-width="2"/></pattern></defs>')
 svg.append('<rect width="100%" height="100%" fill="#fafaf7"/>')
-svg.append('<text x="%d" y="26" font-size="20" font-weight="bold">Blackjack strategy by Hi-Lo true count and ace count</text>' % LEFT)
-svg.append('<text x="%d" y="46" font-size="12">Each square: Hi-Lo true count x from %s to %+d across, aces per deck '
-           'remaining y from %s to %s up; dashed lines at x = 0 and y = 4.</text>'
-           % (LEFT, XMIN, XMAX, float(YMIN), float(YMAX)))
+svg.append('<text x="%d" y="26" font-size="20" font-weight="bold">Blackjack strategy by Hi-Lo true count and ace density</text>' % LEFT)
 
 for (j, up) in enumerate(UPS):
     svg.append('<text x="%.1f" y="%d" font-size="14" font-weight="bold" text-anchor="middle">%s</text>'
@@ -225,26 +245,16 @@ for (code, desc) in LEGEND:
 sy += 18
 def axes(panel):
     # tick labels and axis titles under and left of a side panel
-    svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle">Hi-Lo true count x</text>'
+    svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle">Hi-Lo true count</text>'
                % (panel.x0 + panel.w / 2, panel.y0 + panel.h + 30))
-    for xv in [XMIN, 0, XMAX]:
-        svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>'
-                   % (panel.X(xv), panel.y0 + panel.h + 14, '0' if xv == 0 else '%+d' % xv))
-    for yv in srange(ceil(YMIN), floor(YMAX) + 1):
+    for xv in sorted(set([VX0, 0, VX1])):
+        if VX0 <= xv <= VX1:
+            svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>'
+                       % (panel.X(xv), panel.y0 + panel.h + 14, '0' if xv == 0 else '%+g' % float(xv)))
+    for yv in srange(ceil(VY0), floor(VY1) + 1):
         svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%s</text>' % (panel.x0 - 5, panel.Y(yv) + 4, yv))
-    svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle" transform="rotate(-90 %.1f %.1f)">aces per deck y</text>'
+    svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle" transform="rotate(-90 %.1f %.1f)">ace density (aces per deck)</text>'
                % (panel.x0 - 26, panel.y0 + panel.h / 2, panel.x0 - 26, panel.y0 + panel.h / 2))
-
-def guides(panel):
-    # the dashed guides at x = 0 and y = 4, and the frame, as in draw_regions
-    if XMIN < 0 < XMAX:
-        svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
-                   % (panel.X(0), panel.y0, panel.X(0), panel.y0 + panel.h))
-    if YMIN < 4 < YMAX:
-        svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
-                   % (panel.x0, panel.Y(4), panel.x0 + panel.w, panel.Y(4)))
-    svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
-               % (panel.x0, panel.y0, panel.w, panel.h))
 
 big = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Overall EV of the game</text>' % (side_x, sy))
@@ -267,13 +277,15 @@ for (code, desc) in [('+', 'player ahead'), ('-', 'house ahead')]:
 sy += 26
 ins = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Insurance (dealer shows an ace)</text>' % (side_x, sy))
+clip_open(ins, svg)
 yl = [float(YMIN), float(YMAX)]
 xl = [2 * v - 16.0 / 3 for v in yl]
 svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>' % (ins.x0, ins.y0, ins.w, ins.h, COLORS['-']))
 pts = [(ins.X(xl[0]), ins.Y(yl[0])), (ins.X(xl[1]), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[0]))]
 svg.append('<polygon points="%s" fill="%s"/>' % (' '.join('%.1f,%.1f' % pt for pt in pts), COLORS['+']))
 svg.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#222" stroke-width="0.5"/>' % (pts[0] + pts[1]))
-guides(ins)
+svg.append('</g>')
+guides(ins, svg)
 axes(ins)
 sy = ins.y0 + ins.h + 50
 for (code, desc) in [('+', 'insure (x > 2y - 16/3)'), ('-', "don't insure")]:
@@ -287,8 +299,10 @@ notes = ['Infinite deck; dealer stands on soft 17, peeks;',
          'unlimited splits, split aces one card (re-split',
          'aces allowed); blackjack pays 3:2; no surrender.',
          '',
-         'The boundaries are exact algebraic curves,',
-         'computed by sage/ace_strategy.sage.']
+         'Each chart square has the axes of the large',
+         'plots; dashed lines at Hi-Lo 0, ace density 4.',
+         '',
+         'Source: %s' % args.source]
 for line in notes:
     svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
     sy += 16
