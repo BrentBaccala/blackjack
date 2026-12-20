@@ -8,6 +8,7 @@
   const H17 = params.get('h17') === '1';
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
   const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
+  const TRACK_ACES = params.get('aces') === '1';                                 // ask 'Aces seen?'
   // Grade against the 4+ deck tables whatever the number of decks dealt.
   const MULTI_STRATEGY = params.has('decks') ? params.get('multi') === '1' : true;
   const STRATEGY_DECKS = MULTI_STRATEGY ? Math.max(4, DECKS) : DECKS;
@@ -19,6 +20,7 @@
   const ACTION_PAST = { H: 'hit', S: 'stood', D: 'doubled', P: 'split' };
 
   const { basicStrategy, handTotal, cardValue, isPair } = window.BJ;
+  const { window5, aceChoices } = window.BJQuiz;
 
   // ---------- helpers ----------
   function randInt(n) {            // uniform 0..n-1
@@ -64,13 +66,14 @@
     shoeDone: false,        // the original shoe has run out
     seen: 0,                // cards turned face up so far
     rc: 0,                  // Hi-Lo running count of cards seen
+    aces: 0,                // aces turned face up so far
     handNo: 0,
     dealer: [],             // [{rank,suit,down}]
     hands: [],              // player hands
     active: 0,
     busy: false,
     log: [],                // feedback history: {ok, text} or {hand: n}
-    stats: { seen: [0, 0], rc: [0, 0], bs: [0, 0] },   // [right, wrong]
+    stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0] },   // [right, wrong]
     mistakes: [],
   };
 
@@ -88,6 +91,7 @@
   function see(c) {
     S.seen++;
     S.rc += hiLo(c.rank);
+    if (c.rank === 'A') S.aces++;
   }
 
   function revealHole() {
@@ -360,23 +364,27 @@
       h.result = res;
     }
     render();
-    askCount(TRACK_SEEN ? 'seen' : 'rc');
+    askCount(QUIZ_ORDER[0]);
   }
 
   // ---------- count quiz ----------
-  function choices(correct, minVal) {
-    let maxSlot = 4;
-    if (minVal !== undefined) maxSlot = Math.min(4, correct - minVal);
-    const slot = randInt(maxSlot + 1);
-    const start = correct - slot;
-    return [0, 1, 2, 3, 4].map(i => start + i);
-  }
+  // Quizzes after each hand, in order: cards seen, running count, aces seen.
+  const QUIZ = {
+    seen: { prompt: 'Cards seen so far?', label: 'Cards seen', fmt: String,
+            value: () => S.seen, choices: c => window5(c, randInt, 0) },
+    rc:   { prompt: 'Running count?', label: 'Count', fmt: fmtSigned,
+            value: () => S.rc, choices: c => window5(c, randInt) },
+    aces: { prompt: 'Aces seen?', label: 'Aces', fmt: String,
+            value: () => S.aces, choices: c => aceChoices(c, DECKS, randInt) },
+  };
+  const QUIZ_ORDER = [TRACK_SEEN && 'seen', 'rc', TRACK_ACES && 'aces'].filter(Boolean);
 
   function askCount(kind) {
-    const correct = kind === 'seen' ? S.seen : S.rc;
-    const vals = kind === 'seen' ? choices(correct, 0) : choices(correct);
-    const fmt = kind === 'seen' ? String : fmtSigned;
-    const prompt = kind === 'seen' ? 'Cards seen so far?' : 'Running count?';
+    const q = QUIZ[kind];
+    const correct = q.value();
+    const vals = q.choices(correct);
+    const fmt = q.fmt;
+    const prompt = q.prompt;
     let answered = false;
 
     setControls(vals.map(v => ({
@@ -389,14 +397,15 @@
         S.stats[kind][ok ? 0 : 1]++;
         // Correct: just the label (the player must keep the number in their head).
         // Wrong: show what the value should have been.
-        const label = kind === 'seen' ? 'Cards seen' : 'Count';
+        const label = q.label;
         addLog(ok, ok ? label : label + ': ' + fmt(correct));
         el.classList.add(ok ? 'right' : 'wrong');
         const mark = document.createElement('div');
         mark.className = 'mark ' + (ok ? 'good' : 'bad');
         mark.textContent = ok ? '✓' : '✗';
         $('controls').querySelector('.prompt').appendChild(mark);
-        const next = () => (kind === 'seen' ? askCount('rc') : endOfHand());
+        const after = QUIZ_ORDER[QUIZ_ORDER.indexOf(kind) + 1];
+        const next = () => (after ? askCount(after) : endOfHand());
         setTimeout(next, 700);
       },
     })), { prompt: prompt, cls: 'quiz' });
@@ -418,10 +427,12 @@
       '<div class="summary">' +
       '<h1>Shoe complete</h1>' +
       '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + ' hands, ' +
-      S.seen + ' cards seen. Final running count ' + fmtSigned(S.rc) + '.</p>' +
+      S.seen + ' cards seen' + (TRACK_ACES ? ', ' + S.aces + (S.aces === 1 ? ' ace' : ' aces') : '') +
+      '. Final running count ' + fmtSigned(S.rc) + '.</p>' +
       '<table><thead><tr><th></th><th>✓</th><th>✗</th><th></th></tr></thead><tbody>' +
       (TRACK_SEEN ? row('Cards seen', S.stats.seen) : '') +
       row('Running count', S.stats.rc) +
+      (TRACK_ACES ? row('Aces seen', S.stats.aces) : '') +
       (BS_FEEDBACK ? row('Strategy', S.stats.bs) : '') +
       '</tbody></table>';
     if (BS_FEEDBACK && S.mistakes.length) {
