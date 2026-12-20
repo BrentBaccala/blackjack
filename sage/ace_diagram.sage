@@ -22,8 +22,8 @@ load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core
 parser = argparse.ArgumentParser(description='Draw the ace_strategy.sage solution as an SVG')
 parser.add_argument('--solution', default='ace_strategy.sobj', help='solution file (default ace_strategy.sobj)')
 parser.add_argument('--out', default='ace_strategy.svg', help='SVG file to write (default ace_strategy.svg)')
-parser.add_argument('--samples', type=int, default=160,
-                    help='points per boundary curve over the y-range shown (default 160)')
+parser.add_argument('--samples', type=int, default=640,
+                    help='points per boundary curve over the y-range shown (default 640)')
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
 parser.add_argument('--yrange', default='3,5', help='ace density range shown (default 3,5)')
 parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL printed at the foot')
