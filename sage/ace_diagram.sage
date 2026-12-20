@@ -246,12 +246,32 @@ for (code, desc) in [('+', 'player ahead'), ('-', 'house ahead')]:
                % (side_x, sy, COLORS[code]))
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc))
     sy += 22
-sy += 14
+
+# insurance: take it when x > 2y - 16/3, a straight line (the insurance bet
+# is decided by one card, so its EV is linear in the card odds)
+sy += 26
+ins = Panel(side_x + 40, sy + 22, 260, 120)
+svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Insurance (dealer shows an ace)</text>' % (side_x, sy))
+yl = [float(YMIN), float(YMAX)]
+xl = [2 * v - 16.0 / 3 for v in yl]
+svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>' % (ins.x0, ins.y0, ins.w, ins.h, COLORS['-']))
+pts = [(ins.X(xl[0]), ins.Y(yl[0])), (ins.X(xl[1]), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[1])), (ins.X(XMAX), ins.Y(yl[0]))]
+svg.append('<polygon points="%s" fill="%s"/>' % (' '.join('%.1f,%.1f' % pt for pt in pts), COLORS['+']))
+svg.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#222" stroke-width="0.8"/>' % (pts[0] + pts[1]))
+svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
+           % (ins.x0, ins.y0, ins.w, ins.h))
+for xv in [XMIN, 0, XMAX]:
+    svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%s</text>'
+               % (ins.X(xv), ins.y0 + ins.h + 14, '0' if xv == 0 else '%+d' % xv))
+for yv in [YMIN, YMAX]:
+    svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%s</text>' % (ins.x0 - 5, ins.Y(yv) + 4, yv))
+sy = ins.y0 + ins.h + 34
+svg.append('<text x="%d" y="%d" font-size="12">green: insure (x &gt; 2y - 16/3), gray: don\'t</text>' % (side_x, sy))
+sy += 30
 notes = ['Infinite deck; dealer stands on soft 17, peeks;',
          'double any two cards, double after split;',
          'unlimited splits, split aces one card (re-split',
-         'aces allowed); blackjack pays 3:2; no surrender,',
-         'no insurance.',
+         'aces allowed); blackjack pays 3:2; no surrender.',
          '',
          'The boundaries are exact algebraic curves,',
          'computed by sage/ace_strategy.sage.']

@@ -60,6 +60,13 @@
 #      integer y, and the y-ranges over which each boundary curve holds
 #    - the overall EV on a grid of (x, y), and the break-even count x at
 #      those y
+#    - insurance: the odds that the dealer's hole card is a ten under an
+#      ace, the EV of the insurance bet, its count index x = 2y - 16/3 (a
+#      straight line: insurance is decided by one card, so its EV is linear
+#      in the card odds), and the overall EV and break-even count when
+#      insurance is taken whenever it pays.  Insurance doesn't change the
+#      playing strategy: the plays are only made when the dealer doesn't
+#      have blackjack, and then the insurance bet is already lost.
 
 import os
 import sys
@@ -501,6 +508,82 @@ def report(solution):
         line += '%*s' % (COLW, ','.join('x=%+.2f' % float(p1[2]) for (p1, p2) in zip(pcs, pcs[1:])) or 'none')
     print(line)
 
+# ---------------------------------------------------------------------------
+# Insurance.  With an ace up the dealer offers insurance, a side bet of half
+# the main bet that pays 2:1 if the hole card is a ten.  In the infinite-deck
+# model the hole card is drawn with the odds of next_card(), so
+#
+#    P(ten)        = 4 * (40 + x - 2y)/416 = (40 + x - 2y)/104
+#    EV(insurance) = 3 P(ten) - 1          = (16 + 3x - 6y)/104   per unit insured
+#
+# and insurance pays when x > 2y - 16/3 (at y = 4, x > 8/3: the familiar
+# Hi-Lo insurance index of +3).  Even money on a player blackjack is the same
+# bet, and the same decision.  Taken (for half the bet) whenever it pays, it
+# adds (y/52) * (1/2) * max(0, EV(insurance)) to the overall EV.
+
+P_TEN = (40 + x - 2 * y) / 104
+EV_INS = 3 * P_TEN - 1
+INS_GAIN = (y / 52) * (1 / 2) * EV_INS     # where EV_INS > 0
+
+def ins_index(yy):
+    return 2 * yy - QQ(16) / 3
+
+def ev_with_ins(solution, x1, y1):
+    e = ev_at(solution, x1, y1)
+    if e is None:
+        return None
+    return e + max(0, INS_GAIN(x=x1, y=y1))
+
+def insurance_report(solution):
+    YS = [QQ(v) for v in srange(ceil(YMIN), floor(YMAX) + 1)]
+    COLW = int(14)
+    print()
+    print('Insurance (dealer shows an ace; a side bet of half the main bet, paying 2:1 on a ten in the hole)')
+    print('    P(ten in the hole) = (40 + x - 2y)/104,  EV of insurance = (16 + 3x - 6y)/104 per unit insured')
+    print('    take insurance (and even money) when x > 2y - 16/3: a straight line in (x, y)')
+    print()
+    print('P(ten in the hole) / EV of the insurance bet, %')
+    print('%-10s' % '' + ''.join('%*s' % (COLW, 'y=%s' % yy) for yy in YS))
+    for x1 in range(XMIN, XMAX + 1, 2):
+        print('  x = %+3d ' % x1 + ''.join('%*s' % (COLW, '%.1f/%+.1f' % (float(100 * P_TEN(x=x1, y=yy)),
+                                                                       float(100 * EV_INS(x=x1, y=yy))))
+                                           for yy in YS))
+    print('index     ' + ''.join('%*s' % (COLW, 'x>%+.2f' % float(ins_index(yy))) for yy in YS))
+
+    print()
+    print('Overall expected value of the game with insurance taken whenever it pays, % of the initial bet')
+    print('%-10s' % '' + ''.join('%*s' % (COLW, 'y=%s' % yy) for yy in YS))
+    for x1 in range(XMIN, XMAX + 1):
+        evs = [ev_with_ins(solution, QQ(x1), yy) for yy in YS]
+        print('  x = %+3d ' % x1 + ''.join('%*s' % (COLW, '?' if e is None else '%+.4f%%' % float(100 * e))
+                                           for e in evs))
+    # break even: insurance adds nothing below its index, so a break-even
+    # count below the index stays; one above it moves down, found by
+    # bisection between the index and the old break-even count
+    line = 'break even'
+    for yy in YS:
+        c = cell_at(solution, yy)
+        if c is None:
+            line += '%*s' % (COLW, '?')
+            continue
+        pcs = play_pieces(c['ev_sign'], c['y0'], yy)
+        xs = [p1[2] for (p1, p2) in zip(pcs, pcs[1:])]
+        out = []
+        for xb in xs:
+            if xb > ins_index(yy):
+                # bisect ev_with_ins on (index, xb)
+                (lo, hi) = (RF(ins_index(yy)), RF(xb))
+                for _ in range(50):
+                    mid = (lo + hi) / 2
+                    if ev_with_ins(solution, mid, yy) < 0:
+                        lo = mid
+                    else:
+                        hi = mid
+                xb = hi
+            out.append('x=%+.2f' % float(xb))
+        line += '%*s' % (COLW, ','.join(out) or 'none')
+    print(line)
+
 if __name__ == '__main__':
     if args.partial:
         state = load(args.state)
@@ -514,3 +597,4 @@ if __name__ == '__main__':
     else:
         solution = solve_all()
     report(solution)
+    insurance_report(solution)
