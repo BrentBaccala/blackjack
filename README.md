@@ -76,7 +76,8 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
     (fixed 0–4 unless the answer is above 4, then it slides just far enough). Same buttons, grading and history
     as the other quizzes (history labels Round cards / Round count / Round aces); each has its own summary row.
   - **Show score after each round** (`rscore=1`): after all the quizzes, the history gets an ungraded line in gold
-    italics, e.g. `Round: 5+1-and-none`.
+    italics with the round score and the running score in the same format, e.g.
+    `Round: 5+1-and-none · Running: 31-2-and-3` (cards seen so far, running count, aces seen so far).
 - When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
   After that hand's quizzes the session ends with a summary. A new round is dealt whenever the shoe isn't empty
   (no cut card), so with several seats the last round usually finishes from a fresh shoe.
