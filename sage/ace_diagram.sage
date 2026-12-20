@@ -20,8 +20,9 @@ import argparse
 load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core.sage'))
 
 parser = argparse.ArgumentParser(description='Draw the ace_strategy.sage solution as an SVG')
-parser.add_argument('--solution', default='ace_strategy.sobj', help='solution file (default ace_strategy.sobj)')
-parser.add_argument('--out', default='ace_strategy.svg', help='SVG file to write (default ace_strategy.svg)')
+parser.add_argument('--rule', choices=['S17', 'H17'], default='S17', help='dealer stands (S17) or hits (H17) soft 17')
+parser.add_argument('--solution', help='solution file (default ace_strategy_<rule>.sobj)')
+parser.add_argument('--out', help='SVG file to write (default ace_strategy_<rule>.svg)')
 parser.add_argument('--samples', type=int, default=640,
                     help='points per boundary curve over the y-range shown (default 640)')
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
@@ -29,7 +30,11 @@ parser.add_argument('--yrange', default='3,5', help='ace density range shown (de
 parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL printed at the foot')
 args = parser.parse_args(sys.argv[1:])
 
+args.solution = args.solution or 'ace_strategy_%s.sobj' % args.rule
+args.out = args.out or 'ace_strategy_%s.svg' % args.rule
 sol = load(args.solution)
+H17 = sol.get('h17', False)        # solutions from before the option are S17
+assert H17 == (args.rule == 'H17'), '%s is a %s solution' % (args.solution, 'H17' if H17 else 'S17')
 (YMIN, YMAX) = (sol['YMIN'], sol['YMAX'])
 # the view: the part of the solved rectangle drawn; everything is clipped to it
 (VX0, VX1) = [QQ(sage_eval(v)) for v in args.xrange.split(',')]
@@ -363,7 +368,7 @@ for (code, desc) in [('+', 'insure'), ('-', "don't insure")]:
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc.replace('>', '&gt;')))
     sy += 22
 sy += 14
-notes = ['Infinite deck; dealer stands on soft 17, peeks;',
+notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stands on'),
          'double any two cards, double after split;',
          'unlimited splits, split aces one card (re-split',
          'aces allowed); blackjack pays 3:2; no surrender.']

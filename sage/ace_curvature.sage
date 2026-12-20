@@ -32,12 +32,15 @@ import numpy as np
 load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core.sage'))
 
 parser = argparse.ArgumentParser(description='Measure how far the ace_strategy.sage boundaries are from straight lines')
-parser.add_argument('--solution', default='ace_strategy.sobj', help='solution file (default ace_strategy.sobj)')
+parser.add_argument('--rule', choices=['S17', 'H17'], default='S17', help='dealer stands (S17) or hits (H17) soft 17')
+parser.add_argument('--solution', help='solution file (default ace_strategy_<rule>.sobj)')
 parser.add_argument('--min-points', type=int, default=10, help='skip boundary runs with fewer sample points (default 10)')
-parser.add_argument('--cache', default='ace_curvature.pts.sobj', help='cache of the boundary points (default ace_curvature.pts.sobj)')
+parser.add_argument('--cache', help='cache of the boundary points (default ace_curvature_<rule>.pts.sobj)')
 parser.add_argument('--piecewise', action='store_true', help='also fit piecewise linear and piecewise quadratic')
 parser.add_argument('--tol', default='0.05,0.1,0.34', help='tolerances for the free-piece counts (default 0.05,0.1,0.34)')
 args = parser.parse_args(sys.argv[1:])
+args.solution = args.solution or 'ace_strategy_%s.sobj' % args.rule
+args.cache = args.cache or 'ace_curvature_%s.pts.sobj' % args.rule
 
 PIXEL = 20.0 / 58
 TOLS = [float(t) for t in args.tol.split(',')]

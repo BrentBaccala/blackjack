@@ -381,7 +381,10 @@ def stand_ev(player_total, odds):
             ev -= p
     return ev
 
-DEALER_ODDS = {up: compute_dealer_odds(up) for up in range(1,11)}
+# The dealer's rule on soft 17.  The loading script sets H17 (True: the
+# dealer hits soft 17) before load()ing this file; S17 if it doesn't.
+H17 = bool(globals().get('H17', False))
+DEALER_ODDS = {up: compute_dealer_odds(up, H17) for up in range(1,11)}
 STAND_EV = {up: {t: stand_ev(t, DEALER_ODDS[up]) for t in range(4,22)} for up in range(1,11)}
 
 # Scaling.  Every player EV below, for dealer up card `up`, is kept multiplied

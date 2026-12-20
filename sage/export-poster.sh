@@ -3,7 +3,7 @@
 #   <name>.pdf        vector PDF, one page the size of the SVG (headless Chromium)
 #   <name>-<dpi>dpi.png  raster from that PDF (Ghostscript), default 600 dpi
 #
-# usage: export-poster.sh ace_strategy.svg [dpi]
+# usage: export-poster.sh ace_strategy_S17.svg [dpi]
 #
 # Chromium, not ImageMagick: convert's internal SVG renderer rasterizes, and
 # it is the one that got clipPath and rotated text wrong.  The PDF keeps the

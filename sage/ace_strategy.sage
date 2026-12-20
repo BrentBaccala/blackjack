@@ -11,6 +11,8 @@
 #      cap is deliberately not modelled
 #    - split aces get only one card on each hand, but if that card is another
 #      ace, you may re-split (the same rule as www/game.js)
+#    - dealer stands on soft 17 (S17), or hits it with --h17 (H17); every
+#      output file is named for the rule, e.g. ace_strategy_H17.sobj
 #    - double after split, dealer peeks for blackjack, blackjack pays 3:2
 #    - infinite deck: every card is drawn with the probabilities in next_card(),
 #      which stay the same for the whole round
@@ -74,16 +76,15 @@ import time
 import argparse
 import multiprocessing
 
-load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core.sage'))
-
 parser = argparse.ArgumentParser(description='Blackjack strategy and EV, exact in the Hi-Lo true count x '
                                              'and the ace true count y (aces per deck remaining)')
 parser.add_argument('--ymin', default='2', help='least ace count y (default 2)')
 parser.add_argument('--ymax', default='6', help='greatest ace count y (default 6)')
 parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes (default: all CPUs)')
-parser.add_argument('--save', default='ace_strategy.sobj', help='file for the solution (default ace_strategy.sobj)')
-parser.add_argument('--state', default='ace_strategy.state.sobj',
-                    help='checkpoint file, written after each batch of runs (default ace_strategy.state.sobj)')
+parser.add_argument('--h17', action='store_true', help='the dealer hits soft 17 (default: stands, S17)')
+parser.add_argument('--save', help='file for the solution (default ace_strategy_S17.sobj, or _H17 with --h17)')
+parser.add_argument('--state',
+                    help='checkpoint file, written after each batch of runs (default ace_strategy_S17.state.sobj, or _H17)')
 parser.add_argument('--resume', action='store_true', help='carry on from the checkpoint file')
 parser.add_argument('--report-only', action='store_true', help='print the report from the saved solution')
 parser.add_argument('--samples', type=int, metavar='N',
@@ -93,6 +94,12 @@ parser.add_argument('--partial', action='store_true',
                     help='print the report from the cells finished so far (in the checkpoint file), and save them '
                          'as a partial solution for ace_diagram.sage; y-ranges not yet solved show as ?')
 args = parser.parse_args(sys.argv[1:])
+H17 = args.h17                     # read by ace_exact_core.sage as it loads
+RULE = 'H17' if H17 else 'S17'
+args.save = args.save or 'ace_strategy_%s.sobj' % RULE
+args.state = args.state or 'ace_strategy_%s.state.sobj' % RULE
+
+load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core.sage'))
 
 YMIN = QQ(args.ymin)
 YMAX = QQ(args.ymax)
@@ -293,7 +300,7 @@ def solve_all():
             'gap or overlap between cells at %s, %s' % (c1['U'], c2['L'])
     assert cells[0]['L'] == YMIN and cells[-1]['U'] == YMAX
     solution = {'YMIN': YMIN, 'YMAX': YMAX, 'XMIN': XMIN, 'XMAX': XMAX, 'Q': Q,
-                'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': cells}
+                'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': cells}
     save_atomic(solution, args.save)
     log('saved %d cells to %s' % (len(cells), args.save))
     return solution
@@ -338,7 +345,7 @@ def solve_sampled(n):
     save_atomic(done, path)
     cells = sorted(done, key=lambda c: c['L'])
     solution = {'YMIN': YMIN, 'YMAX': YMAX, 'XMIN': XMIN, 'XMAX': XMAX, 'Q': Q, 'sampled': n,
-                'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': cells}
+                'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': cells}
     save_atomic(solution, args.save)
     log('saved %d slices to %s in %.0fs' % (len(cells), args.save, time.time() - t0))
     return solution
@@ -382,6 +389,8 @@ def report(solution):
     YS = [QQ(v) for v in srange(ceil(YMIN), floor(YMAX) + 1)]
     COLW = int(14)
 
+    assert solution.get('h17', False) == H17, 'the solution is for the other soft-17 rule (--h17)'
+    print('Dealer %s soft 17 (%s).' % ('hits' if H17 else 'stands on', RULE))
     print('Hi-Lo true count x in [%s, %s], ace true count y (aces per deck remaining) in [%s, %s]'
           % (XMIN, XMAX, YMIN, YMAX))
     if solution.get('sampled'):
@@ -588,7 +597,7 @@ if __name__ == '__main__':
     if args.partial:
         state = load(args.state)
         solution = {'YMIN': YMIN, 'YMAX': YMAX, 'XMIN': XMIN, 'XMAX': XMAX, 'Q': Q, 'partial': True,
-                    'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': sorted(state['cells'], key=lambda c: ylt_key()(c['L']))}
+                    'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': sorted(state['cells'], key=lambda c: ylt_key()(c['L']))}
         save_atomic(solution, args.save)
     elif args.report_only:
         solution = load(args.save)
