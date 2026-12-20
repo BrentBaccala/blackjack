@@ -263,12 +263,16 @@ LEFT = 74
 TOP = 56
 SECTION_GAP = 22
 cols = len(UPS)
-row_y = []
+# rows top to bottom: hard and soft totals as in the solution, then the
+# pairs low to high (the solution lists them A,A, 10,10, ..., 2,2)
+NPRE = len(HARD_HANDS) + len(SOFT_HANDS)
+ORDER = list(range(NPRE)) + list(reversed(range(NPRE, len(names))))
+row_y = [None] * len(names)
 yy = TOP
-for (i, name) in enumerate(names):
-    if i in (len(HARD_HANDS), len(HARD_HANDS) + len(SOFT_HANDS)):
+for (r, i) in enumerate(ORDER):
+    if r in (len(HARD_HANDS), NPRE):
         yy += SECTION_GAP
-    row_y.append(yy)
+    row_y[i] = yy
     yy += SQ + GAP
 grid_w = LEFT + cols * (SQ + GAP)
 side_x = grid_w + 40
@@ -285,12 +289,13 @@ svg.append('<defs><pattern id="unsolved" width="6" height="6" patternUnits="user
            'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ddd"/>'
            '<line x1="0" y1="0" x2="0" y2="6" stroke="#999" stroke-width="2"/></pattern></defs>')
 svg.append('<rect width="100%" height="100%" fill="#fafaf7"/>')
-svg.append('<text x="%d" y="26" font-size="20" font-weight="bold">Blackjack strategy by Hi-Lo true count and ace density</text>' % LEFT)
+svg.append('<text x="%.1f" y="26" font-size="20" font-weight="bold" text-anchor="middle">Blackjack strategy by Hi-Lo true count and ace density</text>' % (width / 2))
 
 for (j, up) in enumerate(UPS):
     svg.append('<text x="%.1f" y="%d" font-size="14" font-weight="bold" text-anchor="middle">%s</text>'
                % (LEFT + j * (SQ + GAP) + SQ / 2, TOP - 6, up_name(up)))
-for (i, name) in enumerate(names):
+for i in ORDER:
+    name = names[i]
     svg.append('<text x="%d" y="%.1f" font-size="13" text-anchor="end">%s</text>' % (LEFT - 8, row_y[i] + SQ / 2 + 4, name))
     for (j, up) in enumerate(UPS):
         panel = Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ)
@@ -318,7 +323,7 @@ def axes(panel):
                        % (panel.X(xv), panel.y0 + panel.h + 14, '0' if xv == 0 else '%+g' % float(xv)))
     for yv in srange(ceil(VY0), floor(VY1) + 1):
         svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%s</text>' % (panel.x0 - 5, panel.Y(yv) + 4, yv))
-    svg.append('<text font-size="12" text-anchor="middle" transform="translate(%.1f %.1f) rotate(-90)">ace density (aces per deck)</text>'
+    svg.append('<text font-size="12" text-anchor="middle" transform="translate(%.1f %.1f) rotate(-90)">ace density (aces per deck remaining)</text>'
                % (panel.x0 - 26, panel.y0 + panel.h / 2))
 
 big = Panel(side_x + 40, sy + 22, 260, 260)
@@ -352,7 +357,7 @@ for run in clip_polyline([pts[0], pts[1]], ins):
 guides(ins, svg)
 axes(ins)
 sy = ins.y0 + ins.h + 50
-for (code, desc) in [('+', 'insure (x > 2y - 16/3)'), ('-', "don't insure")]:
+for (code, desc) in [('+', 'insure'), ('-', "don't insure")]:
     svg.append('<rect x="%d" y="%d" width="22" height="16" fill="%s" stroke="#111" stroke-width="0.5"/>'
                % (side_x, sy, COLORS[code]))
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc.replace('>', '&gt;')))
@@ -361,17 +366,26 @@ sy += 14
 notes = ['Infinite deck; dealer stands on soft 17, peeks;',
          'double any two cards, double after split;',
          'unlimited splits, split aces one card (re-split',
-         'aces allowed); blackjack pays 3:2; no surrender.',
-         '',
-         'Each chart square has the axes of the large',
-         'plots; the dotted axes are Hi-Lo 0 (a dot each',
-         '0.2 of ace density) and ace density 4 (a dot',
-         'each integer Hi-Lo count).',
-         '',
-         'Source: %s' % args.source]
+         'aces allowed); blackjack pays 3:2; no surrender.']
 for line in notes:
     svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
     sy += 16
+
+# at the foot of the side column: a QR code for the source URL, and the URL
+import subprocess
+qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0', '-l', 'M', args.source],
+                                           capture_output=True, text=True, check=True).stdout.splitlines()]
+MOD = 4                      # px per module
+QUIET = 4                    # modules of white margin, as the QR spec asks
+qsize = (len(qr) + 2 * QUIET) * MOD
+qx = side_x
+qy = height - 34 - qsize
+svg.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#fff"/>' % (qx, qy, qsize, qsize))
+svg.append('<path fill="#000" d="%s"/>' % ''.join(
+    'M%d %dh%dv%dh-%dz' % (qx + (QUIET + c) * MOD, qy + (QUIET + r) * MOD, MOD, MOD, MOD)
+    for (r, row) in enumerate(qr) for (c, ch) in enumerate(row) if ch == '#'))
+svg.append('<text x="%d" y="%d" font-size="12">Source: %s</text>' % (side_x, height - 14, args.source))
+assert sy < qy, 'side column runs into the QR code'
 svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
