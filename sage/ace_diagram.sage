@@ -243,13 +243,13 @@ def draw_regions(panel, get_packed, svg):
     guides(panel, svg)
 
 def guides(panel, svg):
-    # the dashed guides at x = 0 and y = 4, and the frame
-    if VX0 < 0 < VX1:
-        svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
-                   % (panel.X(0), panel.y0, panel.X(0), panel.y0 + panel.h))
-    if VY0 < 4 < VY1:
-        svg.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" stroke="#fff" stroke-width="0.6" stroke-dasharray="2,2" opacity="0.85"/>'
-                   % (panel.x0, panel.Y(4), panel.x0 + panel.w, panel.Y(4)))
+    # a white dot at each integer Hi-Lo count and each 0.2 of ace density,
+    # the same on every square whatever its size, and the frame
+    r = max(0.6, panel.w / 160)
+    xs = [panel.X(v) for v in srange(ceil(VX0), floor(VX1) + 1)]
+    ys = [panel.Y(v / 5) for v in srange(ceil(5 * VY0), floor(5 * VY1) + 1)]
+    svg.append('<g fill="#fff">' + ''.join('<circle cx="%.1f" cy="%.1f" r="%.2g"/>' % (xv, yv, r)
+                                           for xv in xs for yv in ys) + '</g>')
     svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
                % (panel.x0, panel.y0, panel.w, panel.h))
 
@@ -360,7 +360,8 @@ notes = ['Infinite deck; dealer stands on soft 17, peeks;',
          'aces allowed); blackjack pays 3:2; no surrender.',
          '',
          'Each chart square has the axes of the large',
-         'plots; dashed lines at Hi-Lo 0, ace density 4.',
+         'plots; white dots at each integer Hi-Lo count',
+         'and each 0.2 of ace density.',
          '',
          'Source: %s' % args.source]
 for line in notes:
