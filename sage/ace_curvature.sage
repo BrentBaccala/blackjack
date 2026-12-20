@@ -10,6 +10,19 @@
 # least squares, and prints how far the curve strays from it (and from a
 # quadratic fit), in units of the Hi-Lo count x.  In ace_strategy.svg one
 # pixel of a chart square is 20/58 = 0.34 of x.
+#
+# Piecewise fits (--piecewise):
+#    by polynomial   one line (or parabola) for each y-range over which the
+#                    boundary stays a root of the same polynomial p(x, y);
+#                    the curve may kink or even jump where p changes
+#    free pieces     the fewest pieces, breakpoints anywhere, such that each
+#                    piece's least-squares line (or parabola) is within the
+#                    tolerance; found greedily left to right, which is
+#                    optimal since a piece of a good piece is good.  Pieces
+#                    needn't join (some boundaries jump).
+#
+# The boundary points are cached in --cache, so a rerun needn't load the
+# solution.
 
 import os
 import sys
@@ -21,43 +34,108 @@ load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core
 parser = argparse.ArgumentParser(description='Measure how far the ace_strategy.sage boundaries are from straight lines')
 parser.add_argument('--solution', default='ace_strategy.sobj', help='solution file (default ace_strategy.sobj)')
 parser.add_argument('--min-points', type=int, default=10, help='skip boundary runs with fewer sample points (default 10)')
+parser.add_argument('--cache', default='ace_curvature.pts.sobj', help='cache of the boundary points (default ace_curvature.pts.sobj)')
+parser.add_argument('--piecewise', action='store_true', help='also fit piecewise linear and piecewise quadratic')
+parser.add_argument('--tol', default='0.05,0.1,0.34', help='tolerances for the free-piece counts (default 0.05,0.1,0.34)')
 args = parser.parse_args(sys.argv[1:])
 
-sol = load(args.solution)
-names = sol['ROW_NAMES']
-cells = sol['cells']
 PIXEL = 20.0 / 58
+TOLS = [float(t) for t in args.tol.split(',')]
+
+if os.path.exists(args.cache):
+    (names, series_all) = load(args.cache)
+else:
+    sol = load(args.solution)
+    names = sol['ROW_NAMES']
+    series_all = []
+    for (i, name) in enumerate(names):
+        for (j, up) in enumerate(UPS):
+            series = {}
+            for c in sol['cells']:
+                (brs, vals) = c['cells'][i][j]
+                for (k, (p, x0)) in enumerate(brs):
+                    key = (vals[k], vals[k + 1])
+                    series.setdefault(key, []).append((float(c['y0']), float(x0), p.degree(x), p.degree(y), str(p)))
+            for (key, pts) in series.items():
+                series_all.append(('%s vs %s' % (name, up_name(up)), '%s|%s' % key, pts))
+    save((names, series_all), args.cache)
+
+def maxdev(ys, xs, deg):
+    if len(ys) <= deg + 1:
+        return 0.0
+    return float(np.max(np.abs(np.polyval(np.polyfit(ys, xs, deg), ys) - xs)))
+
+def free_pieces(ys, xs, deg, tol):
+    # fewest consecutive runs each fit within tol, greedy
+    (n, i, count) = (len(ys), 0, 0)
+    while i < n:
+        j = i + 1
+        while j < n and maxdev(ys[i:j + 1], xs[i:j + 1], deg) <= tol:
+            j += 1
+        count += 1
+        i = j
+    return count
 
 rows = []
-for (i, name) in enumerate(names):
-    for (j, up) in enumerate(UPS):
-        series = {}
-        for c in cells:
-            (brs, vals) = c['cells'][i][j]
-            for (k, (p, x0)) in enumerate(brs):
-                key = (vals[k], vals[k + 1])
-                series.setdefault(key, []).append((float(c['y0']), float(x0), p.degree(x), p.degree(y)))
-        for (key, pts) in series.items():
-            # one boundary per cell only (skip a transition that occurs twice in one cell)
-            ys = np.array([q[0] for q in pts])
-            if len(ys) < args.min_points or len(set(ys)) != len(ys):
-                continue
-            xs = np.array([q[1] for q in pts])
-            lin = np.polyfit(ys, xs, 1)
-            quad = np.polyfit(ys, xs, 2)
-            r1 = np.max(np.abs(np.polyval(lin, ys) - xs))
-            r2 = np.max(np.abs(np.polyval(quad, ys) - xs))
-            dmax = max((q[2], q[3]) for q in pts)
-            rows.append((r1, r2, '%s vs %s' % (name, up_name(up)), '%s|%s' % key, ys.min(), ys.max(),
-                         xs.min(), xs.max(), lin[0], dmax))
+for (cell, ch, pts) in series_all:
+    ys = np.array([q[0] for q in pts])
+    if len(ys) < args.min_points or len(set(ys)) != len(ys):
+        continue
+    xs = np.array([q[1] for q in pts])
+    polys = [q[4] for q in pts]
+    runs = []          # index ranges with the same polynomial
+    for (k, pp) in enumerate(polys):
+        if runs and polys[runs[-1][1] - 1] == pp:
+            runs[-1][1] = k + 1
+        else:
+            runs.append([k, k + 1])
+    jump = float(np.max(np.abs(np.diff(xs)))) if len(xs) > 1 else 0.0
+    row = dict(cell=cell, ch=ch, y1=ys.min(), y2=ys.max(), x1=xs.min(), x2=xs.max(),
+               lin=maxdev(ys, xs, 1), quad=maxdev(ys, xs, 2), slope=np.polyfit(ys, xs, 1)[0],
+               deg=max((q[2], q[3]) for q in pts), npoly=len(runs), jump=jump)
+    if args.piecewise:
+        row['plin'] = max(maxdev(ys[a:b], xs[a:b], 1) for (a, b) in runs)
+        row['pquad'] = max(maxdev(ys[a:b], xs[a:b], 2) for (a, b) in runs)
+        row['flin'] = [free_pieces(ys, xs, 1, t) for t in TOLS]
+        row['fquad'] = [free_pieces(ys, xs, 2, t) for t in TOLS]
+    rows.append(row)
 
-rows.sort(reverse=True)
-print('%d boundary curves.  max |curve - line| in Hi-Lo count units (1 pixel in the SVG = %.2f)' % (len(rows), PIXEL))
-print('%-16s %-6s %13s %15s %9s %9s %7s %8s' % ('cell', 'change', 'y range', 'x range', 'line dev', 'quad dev',
-                                              'slope', 'max deg'))
-for (r1, r2, cell, ch, y1, y2, x1, x2, b, d) in rows:
-    print('%-16s %-6s %6.2f..%5.2f %+7.2f..%+6.2f %9.3f %9.3f %7.2f %8s' % (cell, ch, y1, y2, x1, x2, r1, r2, b, '%d,%d' % d))
-devs = np.array([r[0] for r in rows])
+rows.sort(key=lambda r: -r['lin'])
+print('%d boundary curves.  max |curve - fit| in Hi-Lo count units (1 pixel in the SVG = %.2f)' % (len(rows), PIXEL))
+print('jump = largest step in x between neighbouring y samples (0.02 apart)')
+hdr = '%-16s %-6s %13s %15s %7s %7s %6s %7s %5s' % ('cell', 'change', 'y range', 'x range', 'line', 'quad',
+                                                    'slope', 'max deg', 'jump')
+if args.piecewise:
+    hdr += ' %5s %7s %7s  %-12s %-12s' % ('polys', 'pw-lin', 'pw-quad', 'lin pieces', 'quad pieces')
+print(hdr)
+for r in rows:
+    line = '%-16s %-6s %6.2f..%5.2f %+7.2f..%+6.2f %7.3f %7.3f %6.2f %7s %5.2f' % (
+        r['cell'], r['ch'], r['y1'], r['y2'], r['x1'], r['x2'], r['lin'], r['quad'], r['slope'], '%d,%d' % r['deg'], r['jump'])
+    if args.piecewise:
+        line += ' %5d %7.3f %7.3f  %-12s %-12s' % (r['npoly'], r['plin'], r['pquad'],
+                                                  '/'.join(map(str, r['flin'])), '/'.join(map(str, r['fquad'])))
+    print(line)
+
+def summary(key, label):
+    devs = np.array([r[key] for r in rows])
+    print('  %-34s' % label + ''.join('%8d' % int(np.sum(devs <= t)) for t in TOLS))
+
 print()
-for t in (0.05, 0.1, PIXEL, 1.0):
-    print('curves within %.2f of a straight line: %d of %d' % (t, int(np.sum(devs <= t)), len(rows)))
+print('curves (of %d) within each tolerance:' % len(rows))
+print('  %-34s' % '' + ''.join('%8s' % ('<=%.2f' % t) for t in TOLS))
+summary('lin', 'one line')
+summary('quad', 'one parabola')
+if args.piecewise:
+    summary('plin', 'a line per polynomial')
+    summary('pquad', 'a parabola per polynomial')
+    print()
+    print('free pieces needed, total over all curves, at tolerance:')
+    print('  %-34s' % '' + ''.join('%8s' % ('<=%.2f' % t) for t in TOLS))
+    for (key, label) in (('flin', 'linear pieces'), ('fquad', 'quadratic pieces')):
+        print('  %-34s' % label + ''.join('%8d' % sum(r[key][k] for r in rows) for k in range(len(TOLS))))
+    for (key, label) in (('flin', 'linear'), ('fquad', 'quadratic')):
+        for (k, t) in enumerate(TOLS):
+            hist = {}
+            for r in rows:
+                hist[r[key][k]] = hist.get(r[key][k], 0) + 1
+            print('  %-9s tol %.2f: curves by piece count  %s' % (label, t, '  '.join('%d:%d' % kv for kv in sorted(hist.items()))))
