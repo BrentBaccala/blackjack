@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5d2e">
 <title>Blackjack Trainer</title>
-<link rel="stylesheet" href="style.css?v=20261221103823">
+<link rel="stylesheet" href="style.css?v=20261221104225">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
 </head>
 <body class="launch">
@@ -16,6 +16,7 @@
   optionally, the number of aces seen.</p>
 
   <form id="settings" action="play.html" method="get">
+    <input type="hidden" name="v" value="20261221104225"><!-- version stamp: a new URL for play.html after each update, so no stale cached copy -->
     <fieldset>
       <legend>Number of decks</legend>
       <div class="seg">
@@ -80,8 +81,8 @@
     </ul>
   </details>
 </main>
-<script src="strategy.js?v=20261221103823"></script>
-<script src="table.js?v=20261221103823"></script>
+<script src="strategy.js?v=20261221104225"></script>
+<script src="table.js?v=20261221104225"></script>
 <script>
 // Remember the last settings used.
 (function () {
@@ -124,7 +125,7 @@
   const drill = document.getElementById('drilllink');
   function syncLink() {
     const q = '?decks=' + (form.elements.multi.checked ? 4 : form.elements.decks.value) +
-      (form.elements.h17.checked ? '&h17=1' : '');
+      (form.elements.h17.checked ? '&h17=1' : '') + '&v=' + form.elements.v.value;
     link.href = 'chart.html' + q;
     drill.href = 'drill.html' + q;
   }

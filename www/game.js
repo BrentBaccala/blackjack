@@ -4,6 +4,7 @@
 
   // ---------- settings ----------
   const params = new URLSearchParams(location.search);
+  const SETTINGS_URL = document.querySelector('a.quit').getAttribute('href');   // with its version stamp
   const DECKS = Math.max(1, Math.min(8, parseInt(params.get('decks'), 10) || 1));
   const H17 = params.get('h17') === '1';
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
@@ -569,7 +570,7 @@
         S.mistakes.map(m => '<li>' + m + '</li>').join('') + '</ul>';
     }
     html += '<div class="sumbtns"><button type="button" class="big" id="again">Deal another shoe</button>' +
-      '<a class="big secondary" href="index.html">Settings</a></div></div>';
+      '<a class="big secondary" href="' + SETTINGS_URL + '">Settings</a></div></div>';
     app.innerHTML = html;
     $('again').addEventListener('click', () => location.reload());
   }
