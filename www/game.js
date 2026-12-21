@@ -9,7 +9,7 @@
   const H17 = params.has('decks') ? params.get('h17') === '1' : true;
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
   const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
-  const TRACK_ACES = params.get('aces') === '1';                                 // ask 'Aces seen?'
+  const TRACK_ACES = params.has('decks') ? params.get('aces') === '1' : true;   // ask 'Aces seen?'
   const SHOW_ROUND = params.get('rscore') === '1';    // log the round score after each round
   const QUIZ_ROUND = params.get('rquiz') === '1';     // ask cards / count / aces this round
   // Grade against the 4+ deck tables whatever the number of decks dealt.
