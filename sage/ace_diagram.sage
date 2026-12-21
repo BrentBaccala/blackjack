@@ -28,7 +28,7 @@ parser.add_argument('--samples', type=int, default=640,
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
 parser.add_argument('--yrange', default='0,10', help='ace density range shown (default 0,10)')
 parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes (default: all CPUs)')
-parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL printed at the foot')
+parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL, in the QR code at the foot')
 args = parser.parse_args(sys.argv[1:])
 
 files = args.solution.split(',') if args.solution else solution_files(args.rule)
@@ -517,8 +517,8 @@ svg.append('<text x="%.1f" y="%d" font-size="12" text-anchor="middle">ace densit
 sy += 42
 
 # at the foot of the side column, from the bottom up: the freesoft.org logo,
-# level with the bottom of the last row of squares, a QR code for the source
-# URL, and the URL
+# its text baseline (and so the right tip of the scrub) level with the bottom
+# of the last row of squares, and a QR code for the source URL
 import base64
 import subprocess
 import tempfile
@@ -526,13 +526,15 @@ LOCKUP = os.path.expanduser('~/project/skills/freesoft-logo/lockup.py')
 with tempfile.TemporaryDirectory() as tmpdir:
     # 520 px type: about 10 pixels per px of the SVG, 960 dpi in the PDF
     logo_png = os.path.join(tmpdir, 'logo.png')
-    subprocess.run(['/usr/bin/python3', LOCKUP, logo_png, '--size', '520'], check=True, stdout=subprocess.DEVNULL)
+    said = subprocess.run(['/usr/bin/python3', LOCKUP, logo_png, '--size', '520'],
+                          check=True, capture_output=True, text=True).stdout
+    logo_base = int(said.rsplit('baseline y=', 1)[1])       # px below the top of the PNG
     with open(logo_png, 'rb') as fh:
         logo = fh.read()
 (logo_pw, logo_ph) = (int.from_bytes(logo[k:k + 4], 'big') for k in (16, 20))   # from the PNG header
 logo_w = 300                 # the width of a side chart with its labels
 logo_h = logo_w * logo_ph / logo_pw
-logo_y = yy - GAP - logo_h
+logo_y = yy - GAP - logo_w * logo_base / logo_pw
 svg.append('<image x="%d" y="%.2f" width="%d" height="%.2f" href="data:image/png;base64,%s"/>'
            % (side_x, logo_y, logo_w, logo_h, base64.b64encode(logo).decode()))
 qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0', '-l', 'M', args.source],
@@ -540,15 +542,14 @@ qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0'
 MOD = 4                      # px per module
 QUIET = 4                    # modules of white margin, as the QR spec asks
 qsize = (len(qr) + 2 * QUIET) * MOD
-qx = side_x
-qy = floor(logo_y) - 24 - qsize
-source_y = qy - 10           # baseline of the URL
+# centred over the logo, halfway between it and the density key
+qx = side_x + (logo_w - qsize) // 2
+qy = floor((sy + logo_y - qsize) / 2)
 svg.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#fff"/>' % (qx, qy, qsize, qsize))
 svg.append('<path fill="#000" d="%s"/>' % ''.join(
     'M%d %dh%dv%dh-%dz' % (qx + (QUIET + c) * MOD, qy + (QUIET + r) * MOD, MOD, MOD, MOD)
     for (r, row) in enumerate(qr) for (c, ch) in enumerate(row) if ch == '#'))
-svg.append('<text x="%d" y="%d" font-size="12">Source: %s</text>' % (side_x, source_y, args.source))
-assert sy < source_y - 12, 'side column runs into the source line'
+assert qy - sy >= 20, 'no room for the QR code'
 svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
