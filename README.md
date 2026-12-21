@@ -22,11 +22,20 @@ The app is plain static HTML/CSS/JS in `www/`, with no build step:
 
 ## Deploy
 
+**samsung (LAN):** `/var/www/html/blackjack` is a symlink to `~/blackjack/www`, so changes are live at once at
+`http://<host>/blackjack/`.
+
+**https://freesoft.org/blackjack** (u24, Apache behind CloudFront): a clone of this repo in `/var/www/blackjack`,
+with `/var/www/html/blackjack` a symlink to its `www/`. To publish what is on `master`:
+
 ```
-sudo ln -s ~/blackjack/www /var/www/html/blackjack
+git push
+ssh ubuntu@u24.freesoft.org git -C /var/www/blackjack pull --ff-only
+aws cloudfront create-invalidation --distribution-id E24PEBOCRPD65L --paths '/blackjack/*'
 ```
 
-Then browse to `http://<host>/blackjack/`.
+CloudFront keeps pages for up to a day without the invalidation. The clone pulls with a read-only deploy key.
+The 1990s casino that used to be there is in `/var/www/blackjack-1990s` on u24, outside the web root.
 
 ## Rules implemented
 
