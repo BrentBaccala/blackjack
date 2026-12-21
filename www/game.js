@@ -254,9 +254,9 @@
       if (e.hand) {
         d.className = 'fb sep';
         d.textContent = 'Hand ' + e.hand;
-      } else if (e.round) {        // round score: information, not graded
+      } else if (e.score) {        // round or running score: not graded
         d.className = 'fb round';
-        d.textContent = 'Round: ' + e.round + ' \u00b7 Running: ' + e.running;
+        d.textContent = e.score;
       } else {
         d.className = 'fb ' + (e.ok ? 'good' : 'bad');
         d.textContent = (e.ok ? '\u2713 ' : '\u2717 ') + e.text;
@@ -527,9 +527,17 @@
   }
 
   function endOfHand() {
-    // After the quizzes, so the score line never gives an answer away.
-    if (SHOW_ROUND) S.log.push({ round: roundScore(S.round.seen, S.round.rc, S.round.aces),
-                                 running: roundScore(S.seen, S.rc, S.aces) });
+    // After the quizzes, so the score lines never give an answer away.  The
+    // round's own score is shown only if it was asked for.
+    if (SHOW_ROUND) {
+      const running = roundScore(S.seen, S.rc, S.aces);
+      if (QUIZ_ROUND) {
+        S.log.push({ score: 'Round: ' + roundScore(S.round.seen, S.round.rc, S.round.aces) },
+                   { score: 'Running: ' + running });
+      } else {
+        S.log.push({ score: running });
+      }
+    }
     if (S.shoeDone) return summary();
     newHand();
   }

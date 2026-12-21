@@ -9,7 +9,7 @@ The app is plain static HTML/CSS/JS in `www/`, with no build step:
 | File | Purpose |
 |------|---------|
 | `www/index.html` | Launch page: decks (1/2/4/6/8), table configuration (five seat buttons below the decks; each tap cycles – empty → M machine player → H you; default `--H--`; Deal is disabled with a hint until at least one seat is H), always use 4+ deck strategy (default on: grade and chart with the multi-deck tables whatever the deck count), dealer hits soft 17, track total count (the cards-seen quiz), track aces (the aces-seen quiz, default off), show score after each round (default off), query user for round score (default off), basic-strategy feedback, 1s timer on busts (default off). Settings, including the seats, are remembered in `localStorage`. |
-| `www/play.html`  | The table. Settings arrive in the query string (`?decks=1&seats=-MHM-&multi=1&h17=1&seen=1&aces=1&rscore=1&rquiz=1&bs=1&bustfade=1`; an unchecked box is simply absent). `rscore=1` logs the round score after each round, `rquiz=1` asks for it (see Counting). `seats` is 5 characters `-`/`M`/`H`, seat 1 (screen left) to seat 5 (screen right); a missing or invalid value, or one with no `H`, means `--H--`. |
+| `www/play.html`  | The table. Settings arrive in the query string (`?decks=1&seats=-MHM-&multi=1&h17=1&seen=1&aces=1&rscore=1&rquiz=1&bs=1&bustfade=1`; an unchecked box is simply absent). `rscore=1` logs the running score after each round (and the round score, with `rquiz=1`), `rquiz=1` asks for it (see Counting). `seats` is 5 characters `-`/`M`/`H`, seat 1 (screen left) to seat 5 (screen right); a missing or invalid value, or one with no `H`, means `--H--`. |
 | `www/chart.html` | Basic-strategy chart (H/S/DH/DS/SP grid; DH = double else hit, DS = double else stand) filling the whole screen, for the deck count and S17/H17 rule passed in the query string (`?decks=6&h17=1`), generated at load time from `strategyCode()` in `strategy.js`, the same table `basicStrategy()` grades the trainer against. Linked from the launch page with its current deck/H17 choices; no controls of its own. |
 | `www/drill.html` | Chart drill: the same chart layout, blank. Starting top-left, each cell in turn shows `?` and waits for the right H/S/SP/DH/DS button along the bottom; a wrong button shakes the cell red and it stays there. Ends with a count of wrong taps and an Again button. Same query string as the chart; linked from the launch page under the chart link. |
 | `www/game.js`    | Shoe, dealing, the hand flow (all seats), the count quizzes and the summary. |
@@ -75,9 +75,10 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
     (window like cards seen, never below 0), "Count this round?" (like the running count) and "Aces this round?"
     (fixed 0–4 unless the answer is above 4, then it slides just far enough). Same buttons, grading and history
     as the other quizzes (history labels Round cards / Round count / Round aces); each has its own summary row.
-  - **Show score after each round** (`rscore=1`): after all the quizzes, the history gets an ungraded line in gold
-    italics with the round score and the running score in the same format, e.g.
-    `Round: 5-plus-1-and-none · Running: 31-minus-2-and-3` (cards seen so far, running count, aces seen so far).
+  - **Show score after each round** (`rscore=1`): after all the quizzes, the history gets the running score (cards seen
+    so far, running count, aces seen so far) in the same format, as an ungraded line in gold italics: `31-minus-2-and-3`.
+    With "Query user for round score" also on, it gets two lines, the round score and the running score:
+    `Round: 5-plus-1-and-none` and `Running: 31-minus-2-and-3`.
 - When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
   After that hand's quizzes the session ends with a summary. A new round is dealt whenever the shoe isn't empty
   (no cut card), so with several seats the last round usually finishes from a fresh shoe.
