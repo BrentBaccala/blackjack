@@ -28,7 +28,7 @@ parser.add_argument('--samples', type=int, default=640,
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
 parser.add_argument('--yrange', default='0,10', help='ace density range shown (default 0,10)')
 parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes (default: all CPUs)')
-parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL, in the QR code at the foot')
+parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL, as a QR code and text at the foot')
 args = parser.parse_args(sys.argv[1:])
 
 files = args.solution.split(',') if args.solution else solution_files(args.rule)
@@ -519,8 +519,8 @@ sy += 42
 
 # at the head of the side column the freesoft.org logo, its text baseline (and
 # so the right tip of the scrub) level with the top of the first row of
-# squares; at the foot a QR code for the source URL, level with the bottom of
-# the last row
+# squares; at the foot a QR code for the source URL and the URL under it, its
+# baseline level with the bottom of the last row
 import base64
 import subprocess
 import tempfile
@@ -546,11 +546,13 @@ QUIET = 4                    # modules of white margin, as the QR spec asks
 qsize = (len(qr) + 2 * QUIET) * MOD
 # centred under the logo
 qx = side_x + (logo_w - qsize) // 2
-qy = yy - GAP - qsize
+qy = yy - GAP - 15 - qsize
 svg.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#fff"/>' % (qx, qy, qsize, qsize))
 svg.append('<path fill="#000" d="%s"/>' % ''.join(
     'M%d %dh%dv%dh-%dz' % (qx + (QUIET + c) * MOD, qy + (QUIET + r) * MOD, MOD, MOD, MOD)
     for (r, row) in enumerate(qr) for (c, ch) in enumerate(row) if ch == '#'))
+svg.append('<text x="%.1f" y="%d" font-size="12" font-family="Liberation Mono, Courier New, monospace" text-anchor="middle">%s</text>'
+           % (qx + qsize / 2, qy + qsize + 15, args.source))
 assert qy - sy >= 20, 'no room for the QR code'
 svg.append('</svg>')
 
