@@ -360,8 +360,16 @@ for i in ORDER:
     for j in range(len(UPS)):
         draw_regions(Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ), regions[i][j], svg)
 
-# side, below the logo: legend, axes key, and the overall EV
-sy = TOP + 48
+# side, below the logo: the rules, legend, axes key, and the overall EV
+sy = TOP + 44
+notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stands on'),
+         'double any two cards, double after split;',
+         'unlimited splits, split aces one card;',
+         'blackjack pays 3:2; no surrender.']
+for line in notes:
+    svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
+    sy += 16
+sy += 18
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Plays</text>' % (side_x, sy))
 sy += 12
 for (code, desc) in LEGEND:
@@ -421,14 +429,6 @@ for (code, desc) in [('+', 'insure'), ('-', "don't insure")]:
                % (side_x, sy, COLORS[code]))
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc.replace('>', '&gt;')))
     sy += 22
-sy += 14
-notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stands on'),
-         'double any two cards, double after split;',
-         'unlimited splits, split aces one card (re-split',
-         'aces allowed); blackjack pays 3:2; no surrender.']
-for line in notes:
-    svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
-    sy += 16
 
 # Ace density from the counts the trainer asks for: with D decks, after n
 # cards of which a are aces, there are y = (4D - a) / (D - n/52) aces per deck
