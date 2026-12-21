@@ -71,13 +71,13 @@ test('aces: every window contains the answer and stays >= 0', () => {
       }
 });
 
-test('roundScore: format TOTAL[+N|-N|-even]-and-ACES|none', () => {
-  assert.equal(roundScore(5, 1, 0), '5+1-and-none');
+test('roundScore: format TOTAL-[plus|minus]-N|even-and-ACES|none', () => {
+  assert.equal(roundScore(5, 1, 0), '5-plus-1-and-none');
   assert.equal(roundScore(7, 0, 1), '7-even-and-1');
-  assert.equal(roundScore(6, -2, 2), '6-2-and-2');
+  assert.equal(roundScore(6, -2, 2), '6-minus-2-and-2');
   assert.equal(roundScore(4, 0, 0), '4-even-and-none');
-  assert.equal(roundScore(12, 5, 3), '12+5-and-3');
-  assert.equal(roundScore(9, -4, 0), '9-4-and-none');
+  assert.equal(roundScore(12, 5, 3), '12-plus-5-and-3');
+  assert.equal(roundScore(9, -4, 0), '9-minus-4-and-none');
 });
 
 test('roundAceChoices: fixed 0..4, slides just enough past 4', () => {

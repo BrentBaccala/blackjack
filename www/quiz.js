@@ -39,11 +39,11 @@
     return aceChoices(correct, 1, randInt);
   }
 
-  // Round score: TOTAL, the Hi-Lo sum as +N / -N attached directly (or
+  // Round score: TOTAL, the Hi-Lo sum as '-plus-N' / '-minus-N' (or
   // '-even' when 0), then '-and-' and the aces (or 'none').
-  //   roundScore(5, 1, 0) -> '5+1-and-none'   roundScore(7, 0, 1) -> '7-even-and-1'
+  //   roundScore(5, 1, 0) -> '5-plus-1-and-none'   roundScore(7, 0, 1) -> '7-even-and-1'
   function roundScore(cards, count, aces) {
-    const c = count > 0 ? '+' + count : count < 0 ? '-' + (-count) : '-even';
+    const c = count > 0 ? '-plus-' + count : count < 0 ? '-minus-' + (-count) : '-even';
     return cards + c + '-and-' + (aces ? String(aces) : 'none');
   }
 

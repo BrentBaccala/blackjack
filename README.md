@@ -68,16 +68,16 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
   the answer itself becomes the ceiling, so the window slides just far enough (single deck, 5 aces → 1–5).
 - **Round score**: the cards of the round just played, i.e. every card turned face up during the round at every seat
   and the dealer (the hole card once revealed; busted hands taken away by the bust timer still count; a mid-round
-  reshuffle doesn't reset it). Written `TOTAL` + the round's Hi-Lo sum + `-and-` + the aces, with the sum as `+N`/`-N`
-  attached directly or `-even` when 0, and the aces as a number or `none` when 0 (`roundScore()` in `quiz.js`):
-  `5+1-and-none` (5 cards, +1, no aces), `7-even-and-1`, `6-2-and-2`.
+  reshuffle doesn't reset it). Written `TOTAL` + the round's Hi-Lo sum + `-and-` + the aces, with the sum as `-plus-N`/`-minus-N`
+  or `-even` when 0, and the aces as a number or `none` when 0 (`roundScore()` in `quiz.js`):
+  `5-plus-1-and-none` (5 cards, +1, no aces), `7-even-and-1`, `6-minus-2-and-2`.
   - **Query user for round score** (`rquiz=1`): three extra quizzes before the others — "Cards this round?"
     (window like cards seen, never below 0), "Count this round?" (like the running count) and "Aces this round?"
     (fixed 0–4 unless the answer is above 4, then it slides just far enough). Same buttons, grading and history
     as the other quizzes (history labels Round cards / Round count / Round aces); each has its own summary row.
   - **Show score after each round** (`rscore=1`): after all the quizzes, the history gets an ungraded line in gold
     italics with the round score and the running score in the same format, e.g.
-    `Round: 5+1-and-none · Running: 31-2-and-3` (cards seen so far, running count, aces seen so far).
+    `Round: 5-plus-1-and-none · Running: 31-minus-2-and-3` (cards seen so far, running count, aces seen so far).
 - When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
   After that hand's quizzes the session ends with a summary. A new round is dealt whenever the shoe isn't empty
   (no cut card), so with several seats the last round usually finishes from a fresh shoe.
