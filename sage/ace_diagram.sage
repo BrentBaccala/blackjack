@@ -360,6 +360,9 @@ for i in ORDER:
     for j in range(len(UPS)):
         draw_regions(Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ), regions[i][j], svg)
 
+# from the bottom of what is above a subtitle to the subtitle's baseline
+# (a row of the legends is a 16 px box and 6 px of space)
+HEAD_GAP = 34
 # side, below the logo: the rules, legend, axes key, and the overall EV
 sy = TOP + 44
 notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stands on'),
@@ -369,7 +372,7 @@ notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stand
 for line in notes:
     svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
     sy += 16
-sy += 18
+sy += HEAD_GAP - 16
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Plays</text>' % (side_x, sy))
 sy += 12
 for (code, desc) in LEGEND:
@@ -378,7 +381,7 @@ for (code, desc) in LEGEND:
     svg.append('<text x="%d" y="%d" font-size="13" font-weight="bold">%s</text>' % (side_x + 30, sy + 12, code))
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 58, sy + 12, desc))
     sy += 22
-sy += 18
+sy += HEAD_GAP - 6
 def axes(panel):
     # tick labels and axis titles under and left of a side panel
     svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle">Hi-Lo true count</text>'
@@ -410,7 +413,7 @@ for (code, desc) in [('+', 'player ahead'), ('-', 'house ahead')]:
 
 # insurance: take it when x > 2y - 16/3, a straight line (the insurance bet
 # is decided by one card, so its EV is linear in the card odds)
-sy += 26
+sy += HEAD_GAP - 6
 ins = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Insurance (dealer shows an ace)</text>' % (side_x, sy))
 yl = [float(YMIN), float(YMAX)]
@@ -493,7 +496,7 @@ def density_chart(svg, dp, D, nmax, xstep, ystep, label_n):
     svg.append('<text font-size="12" text-anchor="middle" transform="translate(%.1f %.1f) rotate(-90)">aces seen</text>'
                % (dp.x0 - 26, dp.y0 + dp.h / 2))
 
-sy += 26
+sy += HEAD_GAP - 6
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Ace density (aces per deck remaining)</text>' % (side_x, sy))
 sy += 22
 for (D, nmax, xstep, ystep, label_n, title) in [(1, 52, 13, 1, 36, '1 deck, full penetration'),
