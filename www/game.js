@@ -223,16 +223,33 @@
     window.addEventListener('resize', () => { if ($('dealer-hand')) render(); });
   }
 
-  // Feedback history.  Newest entries sit at the bottom, next to the buttons;
-  // the oldest scroll off the top once the area under the cards is full.
+  // Feedback history, in a scrollable box.  Newest entries sit at the bottom,
+  // next to the buttons, and the box follows them, unless the player has
+  // scrolled up to read: then it stays put until they scroll back down.
+  let followLog = true, logHeight = 0;
+  function pinLog() {
+    const f = $('feedback');
+    if (!f) return;                    // the summary has replaced the table
+    logHeight = f.clientHeight;
+    if (followLog) f.scrollTop = f.scrollHeight;
+  }
+  $('feedback').addEventListener('scroll', e => {
+    const f = e.target;
+    // The box changes height as cards are dealt and the buttons change; a
+    // scroll event seen before pinLog() has caught up isn't the player's.
+    if (f.clientHeight !== logHeight) return;
+    followLog = f.scrollHeight - f.scrollTop - f.clientHeight < 8;
+  });
+  if (window.ResizeObserver) new ResizeObserver(pinLog).observe($('feedback'));
+
   function addLog(ok, text) {
     S.log.push({ ok: ok, text: text });
-    if (S.log.length > 60) S.log.splice(0, S.log.length - 60);
     renderFeedback();
   }
 
   function renderFeedback() {
-    $('feedback').replaceChildren(...S.log.map(e => {
+    const box = $('feedback'), top = box.scrollTop;
+    box.replaceChildren(...S.log.map(e => {
       const d = document.createElement('div');
       if (e.hand) {
         d.className = 'fb sep';
@@ -246,6 +263,8 @@
       }
       return d;
     }));
+    if (!followLog) box.scrollTop = top;
+    pinLog();
   }
 
   function setControls(buttons, opts) {

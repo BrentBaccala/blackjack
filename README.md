@@ -85,7 +85,7 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
 ## Basic strategy
 
 The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
-During play the history under the cards shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
+During play the history, in a scrollable box under the cards (the whole shoe is kept; it follows the newest line unless you scroll up to read), shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
 
 ## Tests
 
