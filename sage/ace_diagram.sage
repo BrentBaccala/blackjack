@@ -26,7 +26,7 @@ parser.add_argument('--out', help='SVG file to write (default ace_strategy_<rule
 parser.add_argument('--samples', type=int, default=640,
                     help='points per boundary curve over the y-range shown (default 640)')
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
-parser.add_argument('--yrange', default='3,5', help='ace density range shown (default 3,5)')
+parser.add_argument('--yrange', default='0,5', help='ace density range shown (default 0,5)')
 parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL printed at the foot')
 args = parser.parse_args(sys.argv[1:])
 
@@ -73,7 +73,8 @@ def np_roots(p, yv):
     return 10 * np.roots(coeffs[::-1])
 
 def np_track(p, ya, xa, yb):
-    # follow the real root of p through (xa, ya) to y = yb
+    # follow the real root of p through (xa, ya) to y = yb; None if the root
+    # stops being real (or merges with another) before yb
     (yv, xv) = (float(ya), float(xa))
     yb = float(yb)
     h = (yb - yv) / 4
@@ -91,7 +92,8 @@ def np_track(p, ya, xa, yb):
             h *= 1.5
         else:
             h /= 2
-            assert abs(h) > 1e-12, 'lost track of a curve near y = %s' % yv
+            if abs(h) < 1e-9:
+                return None
     return xv
 
 def curve_points(packed, y0, ys):
@@ -104,9 +106,20 @@ def curve_points(packed, y0, ys):
         above = [i for (i, yy) in enumerate(ys) if yy >= y0]
         for part in (list(reversed(below)), above):
             (py, px) = (float(y0), float(x0))
+            lost = False
             for i in part:
-                px = np_track(p, py, px, ys[i])
-                py = float(ys[i])
+                # A boundary can end inside its y-cell: where a region opens
+                # at a fold (two roots of p meet and turn complex), which the
+                # sampled solution places at a cell edge.  Then the curve is
+                # held at its last tracked point for the rest of the cell,
+                # so the two edges of the region pinch together there; the
+                # error is under one y sample.
+                if not lost:
+                    nx = np_track(p, py, px, ys[i])
+                    if nx is None:
+                        lost = True
+                    else:
+                        (px, py) = (nx, float(ys[i]))
                 out[k][i] = px
     return out
 
@@ -259,6 +272,18 @@ def guides(panel, svg):
         pts += [(panel.X(v), panel.Y(4)) for v in srange(ceil(VX0), floor(VX1) + 1) if v != 0 or not VX0 <= 0 <= VX1]
     svg.append('<g fill="#fff">' + ''.join('<circle cx="%.1f" cy="%.1f" r="%.2g"/>' % (xv, yv, r)
                                            for (xv, yv) in pts) + '</g>')
+    # crosshairs on basic strategy: x = 0 (a neutral Hi-Lo count), y = 4 (a
+    # full deck's share of aces): a ring with four ticks, white over a thin
+    # dark outline so it shows on every colour
+    if VX0 <= 0 <= VX1 and VY0 <= 4 <= VY1:
+        (cx, cy) = (panel.X(0), panel.Y(4))
+        rr = 4.5 * r
+        d = ('M%.2f %.2fh%.2fM%.2f %.2fh%.2fM%.2f %.2fv%.2fM%.2f %.2fv%.2f'
+             % (cx - 2 * rr, cy, rr, cx + rr, cy, rr, cx, cy - 2 * rr, rr, cx, cy + rr, rr))
+        for (col, wd) in (('#111', 2.2 * r), ('#fff', 1.1 * r)):
+            svg.append('<circle cx="%.2f" cy="%.2f" r="%.2f" fill="none" stroke="%s" stroke-width="%.2f"/>'
+                       % (cx, cy, rr, col, wd))
+            svg.append('<path d="%s" fill="none" stroke="%s" stroke-width="%.2f"/>' % (d, col, wd))
     svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
                % (panel.x0, panel.y0, panel.w, panel.h))
 
@@ -375,6 +400,67 @@ notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stand
 for line in notes:
     svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
     sy += 16
+
+# Ace density from the counts the trainer asks for, for a 2-deck shoe: each
+# reachable (cards seen n, aces seen a) is a square coloured by aces per deck
+# remaining y = (4D - a) / ((52D - n)/52), on a diverging scale around 4
+# (blue ace-rich, red ace-poor, clamped at 2 and 6), with the straight lines
+# of constant y every 0.5 from 5 down to 0.  As sage/ace_density_chart.py.
+DD = 2
+NMAX = 52 * DD - 13                        # the last quarter deck left off
+def div_color(yv):
+    yv = min(6.0, max(2.0, float(yv)))
+    (lo, mid, hi) = ((0xec, 0x46, 0x47), (0xef, 0xef, 0xef), (0x25, 0x7d, 0xe0))
+    (a, b, t) = (lo, mid, (yv - 2) / 2) if yv < 4 else (mid, hi, (yv - 4) / 2)
+    return '#%02x%02x%02x' % tuple(int(round(a[k] + (b[k] - a[k]) * t)) for k in range(3))
+sy += 30
+svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Ace density, %d decks</text>' % (side_x, sy, DD))
+dp = Panel(side_x + 40, sy + 14, 260, 220)
+DX = lambda n: dp.x0 + (n + 0.5) / (NMAX + 1) * dp.w
+DY = lambda a: dp.y0 + dp.h - (a + 0.5) / (4 * DD + 1) * dp.h
+(cw, ch) = (dp.w / (NMAX + 1), dp.h / (4 * DD + 1))
+for n in range(NMAX + 1):
+    for a in range(4 * DD + 1):
+        if a <= n and 4 * DD - a <= 52 * DD - n:
+            svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s"/>'
+                       % (DX(n) - cw / 2, DY(a) - ch / 2, cw + 0.05, ch + 0.05,
+                          div_color((4 * DD - a) / ((52 * DD - n) / 52))))
+for k in range(11):
+    yv = 5 - 0.5 * k
+    line = [(DX(n), DY(4 * DD - yv * (DD - n / 52))) for n in (-0.5, NMAX + 0.5)]
+    for run in clip_polyline(line, dp):
+        svg.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%s"%s/>'
+                   % (' '.join('%.1f,%.1f' % pt for pt in run), '#111' if yv == 4 else '#555',
+                      '1.3' if yv == 4 else '0.6', '' if yv == 4 else ' stroke-dasharray="3,2"'))
+    nl = 0.3 * NMAX
+    al = 4 * DD - yv * (DD - nl / 52)
+    if 0 <= al <= 4 * DD:
+        svg.append('<rect x="%.1f" y="%.1f" width="16" height="9" rx="2" fill="#fff" stroke="none" opacity="0.9"/>'
+                   % (DX(nl) - 8, DY(al) - 4.5))
+        svg.append('<text x="%.1f" y="%.1f" font-size="7.5" text-anchor="middle"%s>%g</text>'
+                   % (DX(nl), DY(al) + 2.7, ' font-weight="bold"' if yv == 4 else '', yv))
+svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
+           % (dp.x0, dp.y0, dp.w, dp.h))
+for n in range(0, NMAX + 1, 26):
+    svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="middle">%d</text>' % (DX(n), dp.y0 + dp.h + 14, n))
+for a in range(0, 4 * DD + 1, 2):
+    svg.append('<text x="%.1f" y="%.1f" font-size="11" text-anchor="end">%d</text>' % (dp.x0 - 5, DY(a) + 4, a))
+svg.append('<text x="%.1f" y="%.1f" font-size="12" text-anchor="middle">cards seen (total count)</text>'
+           % (dp.x0 + dp.w / 2, dp.y0 + dp.h + 30))
+svg.append('<text font-size="12" text-anchor="middle" transform="translate(%.1f %.1f) rotate(-90)">aces seen</text>'
+           % (dp.x0 - 26, dp.y0 + dp.h / 2))
+# colour key
+sy = dp.y0 + dp.h + 48
+NB = 60
+for k in range(NB):
+    svg.append('<rect x="%.2f" y="%d" width="%.2f" height="10" fill="%s"/>'
+               % (dp.x0 + k * dp.w / NB, sy, dp.w / NB + 0.05, div_color(2 + 4 * (k + 0.5) / NB)))
+svg.append('<rect x="%.2f" y="%d" width="%.2f" height="10" fill="none" stroke="#111" stroke-width="0.5"/>' % (dp.x0, sy, dp.w))
+for v in range(2, 7):
+    svg.append('<text x="%.1f" y="%d" font-size="11" text-anchor="middle">%d</text>' % (dp.x0 + (v - 2) / 4 * dp.w, sy + 23, v))
+svg.append('<text x="%.1f" y="%d" font-size="12" text-anchor="middle">ace density: red ace-poor, blue ace-rich</text>'
+           % (dp.x0 + dp.w / 2, sy + 39))
+sy += 50
 
 # at the foot of the side column: a QR code for the source URL, and the URL
 import subprocess

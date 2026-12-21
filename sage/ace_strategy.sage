@@ -104,7 +104,7 @@ load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core
 YMIN = QQ(args.ymin)
 YMAX = QQ(args.ymax)
 for yy in (YMIN, YMAX):
-    assert 0 < yy and 40 + XMIN - 2 * yy > 0, 'y = %s makes some card odds negative for x in [%s, %s]' % (yy, XMIN, XMAX)
+    assert 0 <= yy and 40 + XMIN - 2 * yy > 0, 'y = %s makes some card odds negative for x in [%s, %s]' % (yy, XMIN, XMAX)
 
 def save_atomic(obj, path):
     # save to a temporary file and rename it into place, so an interrupted
