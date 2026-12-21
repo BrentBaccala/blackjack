@@ -6,7 +6,7 @@
   const params = new URLSearchParams(location.search);
   const SETTINGS_URL = document.querySelector('a.quit').getAttribute('href');   // with its version stamp
   const DECKS = Math.max(1, Math.min(8, parseInt(params.get('decks'), 10) || 1));
-  const H17 = params.get('h17') === '1';
+  const H17 = params.has('decks') ? params.get('h17') === '1' : true;
   const BS_FEEDBACK = params.has('decks') ? params.get('bs') === '1' : true;
   const TRACK_SEEN = params.has('decks') ? params.get('seen') === '1' : true;   // ask 'Cards seen?'
   const TRACK_ACES = params.get('aces') === '1';                                 // ask 'Aces seen?'
