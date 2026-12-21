@@ -481,9 +481,9 @@ def density_chart(svg, dp, D, nmax, xstep, ystep, label_n):
             svg.append('<text x="%.1f" y="%.1f" font-size="8" text-anchor="middle"%s>%d</text>' % (lx, ly + 2.9, bold, yv))
     svg.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="none" stroke="#111" stroke-width="0.6"/>'
                % (dp.x0, dp.y0, dp.w, dp.h))
-    # a label at each step and at the right-hand end, smaller there if the
-    # end isn't a whole step (234 cards is 4 1/2 decks)
-    for n in list(range(0, nmax, xstep)) + [nmax]:
+    # a label at each step; if the right-hand end is a half step (234 cards is
+    # 4 1/2 decks), smaller ones at the half steps too
+    for n in range(0, nmax + 1, xstep // 2 if nmax % xstep else xstep):
         svg.append('<text x="%.1f" y="%.1f" font-size="%s" text-anchor="middle">%d</text>'
                    % (DX(n), dp.y0 + dp.h + 13, '11' if n % xstep == 0 else '8', n))
     for a in range(0, 4 * D + 1, ystep):
