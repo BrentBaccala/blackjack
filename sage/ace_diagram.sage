@@ -516,21 +516,39 @@ svg.append('<text x="%.1f" y="%d" font-size="12" text-anchor="middle">ace densit
            % (dp.x0 + dp.w / 2, sy + 37))
 sy += 42
 
-# at the foot of the side column: a QR code for the source URL, and the URL
+# at the foot of the side column, from the bottom up: the freesoft.org logo,
+# level with the bottom of the last row of squares, a QR code for the source
+# URL, and the URL
+import base64
 import subprocess
+import tempfile
+LOCKUP = os.path.expanduser('~/project/skills/freesoft-logo/lockup.py')
+with tempfile.TemporaryDirectory() as tmpdir:
+    # 520 px type: about 10 pixels per px of the SVG, 960 dpi in the PDF
+    logo_png = os.path.join(tmpdir, 'logo.png')
+    subprocess.run(['/usr/bin/python3', LOCKUP, logo_png, '--size', '520'], check=True, stdout=subprocess.DEVNULL)
+    with open(logo_png, 'rb') as fh:
+        logo = fh.read()
+(logo_pw, logo_ph) = (int.from_bytes(logo[k:k + 4], 'big') for k in (16, 20))   # from the PNG header
+logo_w = 300                 # the width of a side chart with its labels
+logo_h = logo_w * logo_ph / logo_pw
+logo_y = yy - GAP - logo_h
+svg.append('<image x="%d" y="%.2f" width="%d" height="%.2f" href="data:image/png;base64,%s"/>'
+           % (side_x, logo_y, logo_w, logo_h, base64.b64encode(logo).decode()))
 qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0', '-l', 'M', args.source],
                                            capture_output=True, text=True, check=True).stdout.splitlines()]
 MOD = 4                      # px per module
 QUIET = 4                    # modules of white margin, as the QR spec asks
 qsize = (len(qr) + 2 * QUIET) * MOD
 qx = side_x
-qy = height - 34 - qsize
+qy = floor(logo_y) - 24 - qsize
+source_y = qy - 10           # baseline of the URL
 svg.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#fff"/>' % (qx, qy, qsize, qsize))
 svg.append('<path fill="#000" d="%s"/>' % ''.join(
     'M%d %dh%dv%dh-%dz' % (qx + (QUIET + c) * MOD, qy + (QUIET + r) * MOD, MOD, MOD, MOD)
     for (r, row) in enumerate(qr) for (c, ch) in enumerate(row) if ch == '#'))
-svg.append('<text x="%d" y="%d" font-size="12">Source: %s</text>' % (side_x, height - 14, args.source))
-assert sy < qy, 'side column runs into the QR code'
+svg.append('<text x="%d" y="%d" font-size="12">Source: %s</text>' % (side_x, source_y, args.source))
+assert sy < source_y - 12, 'side column runs into the source line'
 svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
