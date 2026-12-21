@@ -543,7 +543,7 @@ def report(solution):
             line += '%*s' % (COLW, '?')
             continue
         pcs = play_pieces(c['ev_sign'], c['y0'], yy)
-        line += '%*s' % (COLW, ','.join('x=%+.2f' % float(p1[2]) for (p1, p2) in zip(pcs, pcs[1:])) or 'none')
+        line += ' %*s' % (COLW - 1, ','.join('x=%+.2f' % float(p1[2]) for (p1, p2) in zip(pcs, pcs[1:])) or 'none')
     print(line)
 
 # ---------------------------------------------------------------------------
@@ -619,7 +619,7 @@ def insurance_report(solution):
                         hi = mid
                 xb = hi
             out.append('x=%+.2f' % float(xb))
-        line += '%*s' % (COLW, ','.join(out) or 'none')
+        line += ' %*s' % (COLW - 1, ','.join(out) or 'none')
     print(line)
 
 if __name__ == '__main__':
