@@ -360,13 +360,36 @@ def cell_at(solution, y1):
             return c
     return None
 
+def track_or_hold(p, y0, x0, y1):
+    # 300-bit tracking for a curve the double-precision tracker lost.  A
+    # boundary can end inside its slice, at a fold where two roots meet and
+    # turn complex (7,7 vs 8 at y ~ 0.4416 under H17); then its x is held at
+    # the last point reached, as in ace_diagram.sage.
+    (yv, xv, target) = (RF(y0), RF(x0), RF(yrf(y1)))
+    h = (target - yv) / 16
+    while yv != target:
+        yn = yv + h
+        if (h > 0 and yn > target) or (h < 0 and yn < target):
+            yn = target
+        rs = sorted(x_roots(p, yn), key=lambda z: abs(z - CF(xv)))
+        d1 = abs(rs[0] - CF(xv))
+        d2 = abs(rs[1] - CF(xv)) if len(rs) > 1 else RF(1e30)
+        if d1 < d2 / 4:
+            (yv, xv) = (yn, rs[0].real())
+            h *= 1.5
+        else:
+            h /= 2
+            if abs(h) < RF(1e-9):
+                break
+    return xv
+
 def breaks_at(packed, y0, y1):
     # the x of each break of a packed PW at y = y1
     # double precision is plenty for printing; 300 bits if that loses track
     out = []
     for (p, x0) in packed[0]:
         xv = np_track(p, y0, x0, float(y1))
-        out.append(RF(xv) if xv is not None else track(p, y0, x0, yrf(y1)))
+        out.append(RF(xv) if xv is not None else track_or_hold(p, y0, x0, y1))
     return out
 
 def play_pieces(packed, y0, y1):
