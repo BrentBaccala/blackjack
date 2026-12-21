@@ -40,7 +40,9 @@ CACHE_KEY = ([(f, os.path.getsize(f), os.path.getmtime(f)) for f in files], args
 cached = load(CACHE) if os.path.exists(CACHE) else None
 if cached and cached['key'] == CACHE_KEY:
     sol = cached['sol']
-    cells = None
+    # a cache from before the insurance curve needs the solution for it, but
+    # not a new trace of the squares
+    cells = None if 'insurance' in cached else load_solution(files)['cells']
 else:
     cached = None
     sol = load_solution(files)
@@ -55,7 +57,7 @@ assert XMIN <= VX0 < VX1 <= XMAX and YMIN <= VY0 < VY1 <= YMAX, 'view outside th
 names = sol['ROW_NAMES']
 
 COLORS = {'H': '#5fae3e', 'S': '#e2302b', 'D': '#b48fc6', 'Ds': '#e879b0', 'P': '#f4e83a',
-          '+': '#2f9e5b', '-': '#5b6b78'}
+          '+': '#2f9e5b', '-': '#5b6b78', '+ins': '#0f4f2a'}
 LEGEND = [('H', 'hit'), ('S', 'stand'), ('D', 'double, else hit'), ('Ds', 'double, else stand'), ('P', 'split')]
 
 # Drawing only needs the curves to a fraction of a pixel, so they are
@@ -243,6 +245,82 @@ def trace_regions(get_packed):
                 g[4][k] += line
     return groups
 
+def ins_index(yv):
+    # insurance pays when x is above this (see ace_strategy.sage)
+    return 2 * yv - 16 / 3
+
+def trace_insurance(groups):
+    # groups: the sign of the overall EV, from trace_regions.  Insurance, taken
+    # whenever it pays, adds (y/52) (1/2) (16 + 3x - 6y)/104 to the EV above
+    # its index.  Where the index is below a break-even count, that moves the
+    # break-even count down.  Returns bands, each a list of (y, x with
+    # insurance, x without); a band ends in a point where the index meets the
+    # break-even curve, since insurance is worth nothing there.
+    R = RealField(300)
+    def in_x(f, yv):
+        # the coefficients in x of f(x, yv)
+        f = parent(x)(f)
+        cs = [R(0)] * (f.degree(x) + 1)
+        for (e, cf) in f.dict().items():
+            cs[e[0]] += R(cf) * yv^e[1]
+        return cs
+    def horner(cs, xv):
+        v = R(0)
+        for cf in reversed(cs):
+            v = v * xv + cf
+        return v
+    def solve(c, yf, xb):
+        yv = R(yf)
+        brs = [b[0] for b in curve_points(c['ev'], c['y0'], [yf])]
+        q = in_x(Q, yv)           # the same Q in every solution
+        polys = {}
+        def ev(xv):
+            i = sum(1 for b in brs if b < xv)
+            if i not in polys:
+                polys[i] = in_x(c['ev'][1][i], yv)
+            return horner(polys[i], xv) / horner(q, xv)
+        # not quite 0 where a play changes inside a slice of a sampled solution;
+        # 2e-5 is about 0.004 counts, a tenth of a pixel
+        assert abs(ev(R(xb))) < 2e-5, 'the EV is not 0 at the break-even count'
+        (lo, hi) = (R(max(ins_index(yf), float(XMIN))), R(xb))
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if ev(mid) + yv / 104 * (16 + 3 * mid - 6 * yv) / 104 < 0:
+                lo = mid
+            else:
+                hi = mid
+        return float(hi)
+    bands = []
+    for (sig, L, U, ys, xs) in groups:
+        for k in range(len(sig) - 1):
+            if (sig[k], sig[k + 1]) != ('-', '+'):
+                continue
+            band = []
+            prev = None              # (y, x without, how far it is above the index)
+            for (yf, xb) in zip(ys, xs[k]):
+                gap = xb - ins_index(yf)
+                if gap > 0:
+                    c = next(c for c in cells if c['L'] <= yf <= c['U'])
+                    band.append((yf, solve(c, yf, xb), xb))
+                elif prev and prev[2] > 0:
+                    t = prev[2] / (prev[2] - gap)
+                    (yt, xt) = (prev[0] + t * (yf - prev[0]), prev[1] + t * (xb - prev[1]))
+                    band.append((yt, xt, xt))
+                prev = (yf, xb, gap)
+            if band:
+                bands.append(band)
+    return bands
+
+def draw_insurance(panel, bands, svg):
+    for band in bands:
+        with_ins = [(panel.X(xi), panel.Y(yv)) for (yv, xi, xb) in band]
+        without = [(panel.X(xb), panel.Y(yv)) for (yv, xi, xb) in band]
+        polygon(svg, with_ins + without[::-1], panel, COLORS['+ins'])
+        for line in (with_ins, without):
+            for run in clip_polyline(line, panel):
+                svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>'
+                           % ' '.join('%.2f,%.2f' % pt for pt in run))
+
 def draw_regions(panel, groups, svg):
     # groups: from trace_regions.  In a partial solution, y-ranges not yet
     # solved are left hatched.
@@ -344,6 +422,10 @@ def trace_row(i):
 
 if cached:
     regions = cached['regions']
+    if 'insurance' not in cached:
+        cached['insurance'] = trace_insurance(regions[None])
+        save(cached, CACHE)
+    insurance = cached['insurance']
 else:
     import multiprocessing
     regions = {}
@@ -353,7 +435,8 @@ else:
             regions[i] = out
             print('traced %s' % ('EV' if i is None else names[i]), file=sys.stderr, flush=True)
     keep = {k: sol[k] for k in sol if k not in ('cells', 'Q')}
-    save({'key': CACHE_KEY, 'sol': dict(keep, ncells=len(cells)), 'regions': regions}, CACHE)
+    insurance = trace_insurance(regions[None])
+    save({'key': CACHE_KEY, 'sol': dict(keep, ncells=len(cells)), 'regions': regions, 'insurance': insurance}, CACHE)
 
 for i in ORDER:
     svg.append('<text x="%d" y="%.1f" font-size="13" text-anchor="end">%s</text>' % (LEFT - 8, row_y[i] + SQ / 2 + 4, names[i]))
@@ -398,6 +481,8 @@ def axes(panel):
 big = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Overall EV of the game</text>' % (side_x, sy))
 draw_regions(big, regions[None], svg)
+draw_insurance(big, insurance, svg)
+guides(big, svg)                 # again, over the insurance band
 axes(big)
 sy = big.y0 + big.h + 50
 if sol.get('partial'):
@@ -405,7 +490,7 @@ if sol.get('partial'):
                % (side_x, sy))
     svg.append('<text x="%d" y="%d" font-size="13">not yet solved</text>' % (side_x + 30, sy + 12))
     sy += 22
-for (code, desc) in [('+', 'player ahead'), ('-', 'house ahead')]:
+for (code, desc) in [('+', 'player ahead'), ('+ins', 'player ahead with insurance'), ('-', 'house ahead')]:
     svg.append('<rect x="%d" y="%d" width="22" height="16" fill="%s" stroke="#111" stroke-width="0.5"/>'
                % (side_x, sy, COLORS[code]))
     svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc))
