@@ -919,3 +919,32 @@ def solve_at(y0):
         'ypolys': [POLYS[i] for i in YPOLYS],
         'time': (t1 - t0, t2 - t1),
     }
+
+# ---------------------------------------------------------------------------
+# Saved solutions.  A solution may be kept in several files, each solved over
+# its own y-range (ace_strategy_H17.sobj, ace_strategy_H17_y6-10.sobj, ...).
+
+def solution_files(rule):
+    import glob
+    return sorted(f for f in glob.glob('ace_strategy_%s*.sobj' % rule) if '.state.' not in f and '.tmp.' not in f)
+
+def load_solution(paths):
+    # load the files and join their y-cells into one solution; where files
+    # overlap, the cell from the first file listed is used
+    sols = [load(f) for f in paths]
+    out = dict(sols[0])
+    cells = sorted(((c['L'], k, c) for (k, s) in enumerate(sols) for c in s['cells']), key=lambda q: q[:2])
+    if len(sols) > 1:
+        assert all(s.get('sampled') for s in sols), 'only sampled solutions can be joined'
+        for s in sols:
+            assert s.get('h17', False) == out.get('h17', False), 'solutions for different soft-17 rules'
+            assert s['ROW_NAMES'] == out['ROW_NAMES'] and s['Q'] == out['Q']
+        keep = []
+        for (L, k, c) in cells:
+            if keep and L < keep[-1]['U']:
+                assert c['U'] <= keep[-1]['U'], 'overlapping solutions with different slice edges'
+                continue
+            assert not keep or L == keep[-1]['U'], 'no solution for y in (%s, %s)' % (keep[-1]['U'], L)
+            keep.append(c)
+        out.update(cells=keep, YMIN=keep[0]['L'], YMAX=keep[-1]['U'], sampled=len(keep))
+    return out

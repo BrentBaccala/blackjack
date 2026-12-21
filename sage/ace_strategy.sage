@@ -86,7 +86,10 @@ parser.add_argument('--save', help='file for the solution (default ace_strategy_
 parser.add_argument('--state',
                     help='checkpoint file, written after each batch of runs (default ace_strategy_S17.state.sobj, or _H17)')
 parser.add_argument('--resume', action='store_true', help='carry on from the checkpoint file')
-parser.add_argument('--report-only', action='store_true', help='print the report from the saved solution')
+parser.add_argument('--report-only', action='store_true',
+                    help='print the report from the saved solution: the --save file if given, else every '
+                         'ace_strategy_<rule>*.sobj, joined; its y-range replaces --ymin and --ymax')
+parser.add_argument('--no-report', action='store_true', help='solve and save only')
 parser.add_argument('--samples', type=int, metavar='N',
                     help='instead of the certified decomposition, solve exactly at N evenly spaced y and take each '
                          'solution to hold over its 1/N of the y-range (see "Sampled mode" below)')
@@ -96,6 +99,7 @@ parser.add_argument('--partial', action='store_true',
 args = parser.parse_args(sys.argv[1:])
 H17 = args.h17                     # read by ace_exact_core.sage as it loads
 RULE = 'H17' if H17 else 'S17'
+SAVE_GIVEN = args.save is not None
 args.save = args.save or 'ace_strategy_%s.sobj' % RULE
 args.state = args.state or 'ace_strategy_%s.state.sobj' % RULE
 
@@ -347,6 +351,7 @@ def solve_sampled(n):
     solution = {'YMIN': YMIN, 'YMAX': YMAX, 'XMIN': XMIN, 'XMAX': XMAX, 'Q': Q, 'sampled': n,
                 'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': cells}
     save_atomic(solution, args.save)
+    os.remove(path)            # the checkpoint: the same cells, now saved in the solution
     log('saved %d slices to %s in %.0fs' % (len(cells), args.save, time.time() - t0))
     return solution
 
@@ -417,8 +422,9 @@ def report(solution):
     print('Hi-Lo true count x in [%s, %s], ace true count y (aces per deck remaining) in [%s, %s]'
           % (XMIN, XMAX, YMIN, YMAX))
     if solution.get('sampled'):
-        print('SAMPLED: solved exactly at %d values of y, each taken to hold over its 1/%d of the y-range.'
-              % (solution['sampled'], solution['sampled']))
+        widths = sorted(set(c['U'] - c['L'] for c in cells))
+        print('SAMPLED: solved exactly at %d values of y, each taken to hold over its slice of the y-range (%s wide).'
+              % (len(cells), ' or '.join('%g' % float(w) for w in widths)))
     else:
         print('The y-range divides into %d cells, over each of which every EV is one exact piecewise rational function.'
               % len(cells))
@@ -623,10 +629,12 @@ if __name__ == '__main__':
                     'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': sorted(state['cells'], key=lambda c: ylt_key()(c['L']))}
         save_atomic(solution, args.save)
     elif args.report_only:
-        solution = load(args.save)
+        solution = load_solution([args.save] if SAVE_GIVEN else solution_files(RULE))
+        (YMIN, YMAX) = (solution['YMIN'], solution['YMAX'])
     elif args.samples:
         solution = solve_sampled(args.samples)
     else:
         solution = solve_all()
-    report(solution)
-    insurance_report(solution)
+    if not args.no_report:
+        report(solution)
+        insurance_report(solution)
