@@ -301,8 +301,10 @@ def guides(panel, svg):
 
 SQ = 58          # square size
 GAP = 5
-LEFT = 74
-TOP = 56
+side_x = 24      # the side column, left of the squares
+side_w = 330
+LEFT = side_x + side_w + 91      # the squares; the row labels end 8 px before
+TOP = 74
 SECTION_GAP = 22
 cols = len(UPS)
 # rows top to bottom: hard and soft totals as in the solution, then the
@@ -316,10 +318,8 @@ for (r, i) in enumerate(ORDER):
         yy += SECTION_GAP
     row_y[i] = yy
     yy += SQ + GAP
-grid_w = LEFT + cols * (SQ + GAP)
-side_x = grid_w + 40
-side_w = 330
-width = side_x + side_w + 20
+grid_r = LEFT + cols * (SQ + GAP) - GAP
+width = grid_r + 24
 height = yy + 30
 
 svg = []
@@ -331,7 +331,8 @@ svg.append('<defs><pattern id="unsolved" width="6" height="6" patternUnits="user
            'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ddd"/>'
            '<line x1="0" y1="0" x2="0" y2="6" stroke="#999" stroke-width="2"/></pattern></defs>')
 svg.append('<rect width="100%" height="100%" fill="#fafaf7"/>')
-svg.append('<text x="%.1f" y="26" font-size="20" font-weight="bold" text-anchor="middle">Blackjack strategy by Hi-Lo true count and ace density</text>' % (width / 2))
+svg.append('<text x="%.1f" y="%d" font-size="20" font-weight="bold" text-anchor="middle">Blackjack strategy by Hi-Lo true count and ace density</text>'
+           % ((LEFT + grid_r) / 2, TOP - 30))
 
 for (j, up) in enumerate(UPS):
     svg.append('<text x="%.1f" y="%d" font-size="14" font-weight="bold" text-anchor="middle">%s</text>'
@@ -359,8 +360,8 @@ for i in ORDER:
     for j in range(len(UPS)):
         draw_regions(Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ), regions[i][j], svg)
 
-# side: legend, axes key, and the overall EV
-sy = TOP
+# side, below the logo: legend, axes key, and the overall EV
+sy = TOP + 48
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Plays</text>' % (side_x, sy))
 sy += 12
 for (code, desc) in LEGEND:
@@ -516,9 +517,10 @@ svg.append('<text x="%.1f" y="%d" font-size="12" text-anchor="middle">ace densit
            % (dp.x0 + dp.w / 2, sy + 37))
 sy += 42
 
-# at the foot of the side column, from the bottom up: the freesoft.org logo,
-# its text baseline (and so the right tip of the scrub) level with the bottom
-# of the last row of squares, and a QR code for the source URL
+# at the head of the side column the freesoft.org logo, its text baseline (and
+# so the right tip of the scrub) level with the top of the first row of
+# squares; at the foot a QR code for the source URL, level with the bottom of
+# the last row
 import base64
 import subprocess
 import tempfile
@@ -534,7 +536,7 @@ with tempfile.TemporaryDirectory() as tmpdir:
 (logo_pw, logo_ph) = (int.from_bytes(logo[k:k + 4], 'big') for k in (16, 20))   # from the PNG header
 logo_w = 300                 # the width of a side chart with its labels
 logo_h = logo_w * logo_ph / logo_pw
-logo_y = yy - GAP - logo_w * logo_base / logo_pw
+logo_y = TOP - logo_w * logo_base / logo_pw
 svg.append('<image x="%d" y="%.2f" width="%d" height="%.2f" href="data:image/png;base64,%s"/>'
            % (side_x, logo_y, logo_w, logo_h, base64.b64encode(logo).decode()))
 qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0', '-l', 'M', args.source],
@@ -542,9 +544,9 @@ qr = [line[::2] for line in subprocess.run(['qrencode', '-t', 'ASCII', '-m', '0'
 MOD = 4                      # px per module
 QUIET = 4                    # modules of white margin, as the QR spec asks
 qsize = (len(qr) + 2 * QUIET) * MOD
-# centred over the logo, halfway between it and the density key
+# centred under the logo
 qx = side_x + (logo_w - qsize) // 2
-qy = floor((sy + logo_y - qsize) / 2)
+qy = yy - GAP - qsize
 svg.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#fff"/>' % (qx, qy, qsize, qsize))
 svg.append('<path fill="#000" d="%s"/>' % ''.join(
     'M%d %dh%dv%dh-%dz' % (qx + (QUIET + c) * MOD, qy + (QUIET + r) * MOD, MOD, MOD, MOD)
