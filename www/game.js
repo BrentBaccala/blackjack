@@ -183,7 +183,7 @@
   }
 
   function render() {
-    $('handno').textContent = S.handNo ? 'Hand ' + S.handNo : '';
+    $('handno').textContent = S.handNo ? 'Round ' + S.handNo : '';
 
     const dh = $('dealer-hand');
     if (S.dealerGone) {
@@ -307,7 +307,7 @@
     S.dealer = [];
     S.dealerGone = false;
     S.round = { seen: 0, rc: 0, aces: 0 };
-    S.active = 0;
+    S.active = -1;            // no hand is highlighted until play starts
     S.log.push({ hand: S.handNo });
     // One hand per occupied seat, in playing order (rightmost seat first).
     S.hands = T.dealOrder(SEATS).map(seat => newHandObj(seat, false, false));
