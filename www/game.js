@@ -12,6 +12,8 @@
   const TRACK_ACES = params.has('decks') ? params.get('aces') === '1' : true;   // ask 'Aces seen?'
   const SHOW_ROUND = params.get('rscore') === '1';    // log the round score after each round
   const QUIZ_ROUND = params.get('rquiz') === '1';     // ask cards / count / aces this round
+  const ASK_BET = params.get('bet') === '1';          // ask for a low or high bet before each hand
+  const ASK_INSURANCE = params.get('ins') === '1';    // ask about insurance when the dealer shows an ace
   // Grade against the 4+ deck tables whatever the number of decks dealt.
   const MULTI_STRATEGY = params.has('decks') ? params.get('multi') === '1' : true;
   const STRATEGY_DECKS = MULTI_STRATEGY ? Math.max(4, DECKS) : DECKS;
@@ -27,6 +29,7 @@
 
   const { basicStrategy, handTotal, cardValue, isPair } = window.BJ;
   const { window5, aceChoices, roundAceChoices, roundScore } = window.BJQuiz;
+  const { trueCounts, betHigh, insure, describeCounts } = window.BJAdvanced;
   const T = window.BJTable;
 
   // Table configuration: seat 1 (screen left) .. seat 5 (screen right).
@@ -91,7 +94,8 @@
     busy: false,
     log: [],                // feedback history: {ok, text} or {hand: n}
     stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0],     // [right, wrong]
-             rseen: [0, 0], rrc: [0, 0], races: [0, 0] },
+             rseen: [0, 0], rrc: [0, 0], races: [0, 0],
+             bet: [0, 0], ins: [0, 0] },
     mistakes: [],
   };
 
@@ -309,6 +313,10 @@
     S.hands = T.dealOrder(SEATS).map(seat => newHandObj(seat, false, false));
     const bySeat = {};
     for (const h of S.hands) bySeat[h.seat] = h;
+    if (ASK_BET) {
+      render();                                   // clear the table
+      await askDecision(BET);
+    }
     setControls([]);
 
     // each seat, dealer up, each seat, dealer hole
@@ -320,6 +328,10 @@
 
     const up = cardValue(S.dealer[0].rank);
     const dealerBJ = isBlackjack(S.dealer);
+    if (ASK_INSURANCE && up === 11) {             // before the dealer peeks
+      await askDecision(INSURANCE);
+      setControls([]);
+    }
     if ((up === 10 || up === 11) && dealerBJ) {
       revealHole();
       return finishHand();
@@ -475,6 +487,53 @@
     askCount(QUIZ_ORDER[0]);
   }
 
+  // ---------- betting and insurance ----------
+  // Yes/no decisions graded against the two graphs of the Advanced Strategy
+  // chart.  They change nothing in the play: there's no money on the table.
+  // With insurance on offer, the bet is graded with it (the chart's "player
+  // ahead with insurance").
+  const BET = {
+    prompt: 'Your bet?', stat: 'bet', buttons: ['Low', 'High'],
+    want: c => betHigh(c, { h17: H17, insurance: ASK_INSURANCE }),
+    right: yes => 'Bet ' + (yes ? 'high' : 'low'),
+    wrong: yes => 'Bet ' + (yes ? 'high; should be low' : 'low; should be high'),
+  };
+  const INSURANCE = {
+    prompt: 'Insurance?', stat: 'ins', buttons: ['Decline', 'Accept'],
+    want: insure,
+    right: yes => 'Insurance ' + (yes ? 'accepted' : 'declined'),
+    wrong: yes => 'Insurance ' + (yes ? 'accepted; should decline' : 'declined; should accept'),
+  };
+
+  function askDecision(q) {
+    const counts = trueCounts(DECKS, S.seen, S.rc, S.aces);
+    const want = q.want(counts);
+    let answered = false;
+    return new Promise(resolve => {
+      setControls(q.buttons.map((label, i) => ({
+        label: label,
+        onClick: el => {
+          if (answered) return;
+          answered = true;
+          const yes = i === 1, ok = yes === want;
+          S.stats[q.stat][ok ? 0 : 1]++;
+          addLog(ok, ok ? q.right(yes) : q.wrong(yes) + ' (' + describeCounts(counts) + ')');
+          markAnswer(el, ok);
+          setTimeout(resolve, 700);
+        },
+      })), { prompt: q.prompt, cls: 'quiz' });
+    });
+  }
+
+  // Color the button tapped and put a check or cross beside the prompt.
+  function markAnswer(el, ok) {
+    el.classList.add(ok ? 'right' : 'wrong');
+    const mark = document.createElement('div');
+    mark.className = 'mark ' + (ok ? 'good' : 'bad');
+    mark.textContent = ok ? '✓' : '✗';
+    $('controls').querySelector('.prompt').appendChild(mark);
+  }
+
   // ---------- count quiz ----------
   // Quizzes after each hand, in order: this round's cards, count and aces
   // (if 'Query user for round score'), then cards seen, running count, aces seen.
@@ -515,11 +574,7 @@
         // Wrong: show what the value should have been.
         const label = q.label;
         addLog(ok, ok ? label : label + ': ' + fmt(correct));
-        el.classList.add(ok ? 'right' : 'wrong');
-        const mark = document.createElement('div');
-        mark.className = 'mark ' + (ok ? 'good' : 'bad');
-        mark.textContent = ok ? '✓' : '✗';
-        $('controls').querySelector('.prompt').appendChild(mark);
+        markAnswer(el, ok);
         const after = QUIZ_ORDER[QUIZ_ORDER.indexOf(kind) + 1];
         const next = () => (after ? askCount(after) : endOfHand());
         setTimeout(next, 700);
@@ -564,6 +619,8 @@
       row('Running count', S.stats.rc) +
       (TRACK_ACES ? row('Aces seen', S.stats.aces) : '') +
       (BS_FEEDBACK ? row('Strategy', S.stats.bs) : '') +
+      (ASK_BET ? row('Bet', S.stats.bet) : '') +
+      (ASK_INSURANCE ? row('Insurance', S.stats.ins) : '') +
       '</tbody></table>';
     if (BS_FEEDBACK && S.mistakes.length) {
       html += '<h2>Strategy mistakes</h2><ul class="mistakes">' +

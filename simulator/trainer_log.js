@@ -14,6 +14,7 @@ const www = path.join(__dirname, '..', 'www');
 const BJ = require(path.join(www, 'strategy.js'));
 const BJTable = require(path.join(www, 'table.js'));
 const BJQuiz = require(path.join(www, 'quiz.js'));
+const BJAdvanced = require(path.join(www, 'advanced.js'));
 const script = new vm.Script(fs.readFileSync(path.join(www, 'game.js'), 'utf8'), { filename: 'game.js' });
 
 // Just enough of a DOM element for game.js.
@@ -39,7 +40,7 @@ async function play({ decks, players, h17, multi }) {
   const shoes = [];
   let S;
   const window = {
-    BJ, BJTable, BJQuiz, addEventListener() {},
+    BJ, BJTable, BJQuiz, BJAdvanced, addEventListener() {},
     // Set just before the first deal: record each shoe as it is shuffled.
     set __bj(state) {
       S = state;
