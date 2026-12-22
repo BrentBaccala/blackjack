@@ -21,6 +21,8 @@ The app is plain static HTML/CSS/JS in `www/`, with no build step:
 
 `archive/` holds the 1990s Freesoft Casino (C CGI). It is kept for reference only and the app doesn't use it.
 
+`simulator/` is a command-line Python version with machine players only; see its README.
+
 ## Deploy
 
 **samsung (LAN):** `/var/www/html/blackjack` is a symlink to `~/blackjack/www`, so changes are live at once at
@@ -109,6 +111,8 @@ cd ~/blackjack && node --test
 and the round-score format.
 `test/table.test.js` covers seat parsing and cycling, deal order, the per-seat split cap, machine decisions,
 the dealer's draw rule, hand results and the seated card width.
+`simulator/test_simulator.py` replays shoes from the real `www/game.js` in the simulator; run it after changing the
+rules, the strategy or the log in `www/` (`python3 -m unittest discover simulator`).
 
 ## Caching
 

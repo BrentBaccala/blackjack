@@ -1,3 +1,4 @@
 *.sage.py
 *.sobj
 *.log
+__pycache__/
