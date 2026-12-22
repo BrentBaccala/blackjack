@@ -73,7 +73,7 @@ async function play({ decks, players, h17, multi }) {
     await new Promise(setImmediate);
   }
   const log = S.log.filter(e => !/^Count/.test(e.text || ''))
-    .map(e => (e.hand ? 'Hand ' + e.hand : e.score || (e.ok ? '' : 'WRONG ') + e.text));
+    .map(e => (e.hand ? 'Round ' + e.hand : e.score || (e.ok ? '' : 'WRONG ') + e.text));
   return { shoes, log };
 }
 

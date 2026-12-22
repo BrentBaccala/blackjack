@@ -75,7 +75,7 @@ class Penetration(unittest.TestCase):
             self.assertGreaterEqual(game.dealt, 234)
             # one round fewer would not have got there
             game = sim.Game(3, 6, new_shoe=lambda: list(shoes[0]), log=lambda line: None)
-            for _ in range(sum(line.startswith('Hand') for line in log) - 1):
+            for _ in range(sum(line.startswith('Round') for line in log) - 1):
                 game.play_round()
             self.assertLess(game.dealt, 234)
 

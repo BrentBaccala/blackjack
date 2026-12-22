@@ -258,7 +258,7 @@
       const d = document.createElement('div');
       if (e.hand) {
         d.className = 'fb sep';
-        d.textContent = 'Hand ' + e.hand;
+        d.textContent = 'Round ' + e.hand;
       } else if (e.score) {        // round or running score: not graded
         d.className = 'fb round';
         d.textContent = e.score;
@@ -379,7 +379,7 @@
       S.stats.bs[0]++;
     } else {
       S.stats.bs[1]++;
-      S.mistakes.push('Hand ' + S.handNo + (tag ? ', ' + tag.toLowerCase() : '') + ': You ' +
+      S.mistakes.push('Round ' + S.handNo + (tag ? ', ' + tag.toLowerCase() : '') + ': You ' +
                       ACTION_PAST[a] + ' on ' + situation + '; basic strategy: ' + ACTION_NAME[want]);
     }
     if (BS_FEEDBACK) addLog(a === want, (tag ? tag + ': ' : '') + (a === want ? ACTION_NAME[a]
@@ -608,7 +608,7 @@
     let html =
       '<div class="summary">' +
       '<h1>Shoe complete</h1>' +
-      '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + ' hands, ' +
+      '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + (S.handNo === 1 ? ' round, ' : ' rounds, ') +
       (SEATED ? 'table ' + SEATS + ', ' : '') +
       S.seen + ' cards seen' + (TRACK_ACES ? ', ' + S.aces + (S.aces === 1 ? ' ace' : ' aces') : '') +
       '. Final running count ' + fmtSigned(S.rc) + '.</p>' +

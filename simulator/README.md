@@ -8,7 +8,7 @@ with each action in place of the check mark. It needs only Python 3.
 ```
 
 ```
-Hand 1
+Round 1
 Seat 3: Hit
 Seat 2: Double
 Seat 1: Stand

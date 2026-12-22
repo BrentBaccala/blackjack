@@ -185,7 +185,7 @@ class Game:
 
     def play_round(self):
         self.rounds += 1
-        self.log(f'Hand {self.rounds}')
+        self.log(f'Round {self.rounds}')
         self.play_hands()
         self.log(combined_count(self.seen, self.count, self.aces))
 
