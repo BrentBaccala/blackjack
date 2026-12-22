@@ -584,16 +584,16 @@ def density_chart(svg, dp, D, nmax, xstep, ystep, label_n):
 sy += HEAD_GAP - 6
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Ace density (aces per deck remaining)</text>' % (side_x, sy))
 sy += 22
-# first a table of the even density: 4 aces per deck is an ace every 13 cards
+# first a table of the even density, cards seen over aces seen: 4 aces per deck
+# is an ace every 13 cards
 svg.append('<text x="%d" y="%d" font-size="13" font-weight="bold">Even ace density (4 aces/deck)</text>' % (side_x, sy))
-EVEN_W = 16.5                # px per column; 20 columns stop short of the row labels
-for (label, dy, step) in [('cards', 16, 13), ('aces', 30, 1)]:
-    svg.append('<text x="%d" y="%d" font-size="9">%s</text>' % (side_x, sy + dy, label))
+EVEN_W = 16.5                # px per column; 20 columns fill side_w
+for (dy, step) in [(16, 13), (30, 1)]:
     for k in range(1, 21):
         svg.append('<text x="%.1f" y="%d" font-size="7.6" text-anchor="middle">%d</text>'
-                   % (side_x + 28 + (k - 0.5) * EVEN_W, sy + dy, k * step))
+                   % (side_x + (k - 0.5) * EVEN_W, sy + dy, k * step))
 svg.append('<line x1="%d" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#999" stroke-width="0.5"/>'
-           % (side_x, sy + 19.5, side_x + 28 + 20 * EVEN_W, sy + 19.5))
+           % (side_x, sy + 19.5, side_x + 20 * EVEN_W, sy + 19.5))
 sy += 52
 for (D, nmax, xstep, ystep, label_n, title) in [(1, 52, 13, 1, 36, '1 deck, full penetration'),
                                                 (6, 234, 52, 4, None, '6 decks, 75% penetration'),
