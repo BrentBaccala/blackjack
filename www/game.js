@@ -37,6 +37,7 @@
   const OCCUPIED = T.occupiedSeats(SEATS);           // screen order
   const SEATED = OCCUPIED.length > 1;                 // more than one seat: seated layout
   const HUMAN_SEATS = OCCUPIED.filter(i => SEATS[i] === 'H').length;
+  const GRADE_PLAY = BS_FEEDBACK && HUMAN_SEATS > 0;  // all-machine table: no decisions to grade
   const STRAT = { decks: STRATEGY_DECKS, h17: H17 };
 
   // ---------- helpers ----------
@@ -223,6 +224,7 @@
 
     renderFeedback();
   }
+  if (!HUMAN_SEATS) $('player-area').querySelector('.label').textContent = 'Machine';
   if (SEATED) {
     document.body.classList.add('seated');
     window.addEventListener('resize', () => { if ($('dealer-hand')) render(); });
@@ -618,11 +620,11 @@
       (TRACK_SEEN ? row('Cards seen', S.stats.seen) : '') +
       row('Running count', S.stats.rc) +
       (TRACK_ACES ? row('Aces seen', S.stats.aces) : '') +
-      (BS_FEEDBACK ? row('Strategy', S.stats.bs) : '') +
+      (GRADE_PLAY ? row('Strategy', S.stats.bs) : '') +
       (ASK_BET ? row('Bet', S.stats.bet) : '') +
       (ASK_INSURANCE ? row('Insurance', S.stats.ins) : '') +
       '</tbody></table>';
-    if (BS_FEEDBACK && S.mistakes.length) {
+    if (GRADE_PLAY && S.mistakes.length) {
       html += '<h2>Strategy mistakes</h2><ul class="mistakes">' +
         S.mistakes.map(m => '<li>' + m + '</li>').join('') + '</ul>';
     }

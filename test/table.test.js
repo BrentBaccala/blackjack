@@ -14,12 +14,12 @@ test('seat strings: normalize, parse, default', () => {
   assert.equal(T.normalizeSeats('-MXM-'), null);
   assert.equal(T.normalizeSeats(null), null);
   assert.equal(T.parseSeats('-HHH-'), '-HHH-');
-  assert.equal(T.parseSeats('-MMM-'), '--H--');          // no human: default
+  assert.equal(T.parseSeats('-MMM-'), '-MMM-');          // no human: watch and count
   assert.equal(T.parseSeats('-----'), '--H--');
   assert.equal(T.parseSeats(undefined), '--H--');
   assert.equal(T.parseSeats('garbage'), '--H--');
-  assert.equal(T.hasHuman('M---M'), false);
-  assert.equal(T.hasHuman('M--H-'), true);
+  assert.equal(T.hasPlayer('M---M'), true);
+  assert.equal(T.hasPlayer('-----'), false);
 });
 
 test('a tap cycles - -> M -> H -> -', () => {

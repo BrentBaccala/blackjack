@@ -25,13 +25,14 @@
     const s = str.replace(/[–—_ ]/g, '-').toUpperCase();
     return /^[-MH]{5}$/.test(s) ? s : null;
   }
-  const hasHuman = s => s.indexOf('H') >= 0;
+  const hasPlayer = s => /[MH]/.test(s);
 
-  // The seats to play with: the given string if valid with at least one H,
-  // otherwise the default (one human in the middle seat).
+  // The seats to play with: the given string if valid with at least one M or H
+  // (all M: you only watch and count), otherwise the default (one human in the
+  // middle seat).
   function parseSeats(str) {
     const s = normalizeSeats(str);
-    return s && hasHuman(s) ? s : DEFAULT_SEATS;
+    return s && hasPlayer(s) ? s : DEFAULT_SEATS;
   }
 
   const cycleSeat = c => CYCLE[c] || '-';
@@ -127,7 +128,7 @@
 
   const api = {
     SEAT_COUNT, DEFAULT_SEATS, MAX_HANDS,
-    normalizeSeats, parseSeats, hasHuman, cycleSeat, occupiedSeats, dealOrder, dealSequence,
+    normalizeSeats, parseSeats, hasPlayer, cycleSeat, occupiedSeats, dealOrder, dealSequence,
     isBlackjack, isBust, isNatural, canDouble, canSplit, splitHandDone, allowedActions,
     strategyFor, machineAction, dealerShouldDraw, dealerHits, handResult, seatCardWidth,
   };
