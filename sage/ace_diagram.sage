@@ -438,7 +438,7 @@ svg.append('<style>.guide{stroke:#fff;stroke-width:0.6;stroke-dasharray:2,2;opac
 svg.append('<defs><pattern id="unsolved" width="6" height="6" patternUnits="userSpaceOnUse" '
            'patternTransform="rotate(45)"><rect width="6" height="6" fill="#ddd"/>'
            '<line x1="0" y1="0" x2="0" y2="6" stroke="#999" stroke-width="2"/></pattern></defs>')
-svg.append('<rect width="100%" height="100%" fill="#fafaf7"/>')
+svg.append('<rect width="100%" height="100%" fill="#ffffff"/>')
 svg.append('<text x="%.1f" y="%d" font-size="20" font-weight="bold" text-anchor="middle">Blackjack strategy by Hi-Lo true count and ace density</text>'
            % ((LEFT + grid_r) / 2, TOP - 30))
 
