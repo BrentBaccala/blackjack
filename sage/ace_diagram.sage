@@ -731,7 +731,7 @@ sy += 42
 
 # at the head of the side column the freesoft.org logo, its text baseline (and
 # so the right tip of the scrub) level with the top of the first row of
-# squares; at the foot "Learn To Play", a QR code for the source URL and the URL under it, its
+# squares; at the foot "For More Information", a QR code for the source URL and the URL under it, its
 # baseline level with the bottom of the last row
 import base64
 import subprocess
@@ -768,7 +768,7 @@ svg.append('<text x="%.1f" y="%d" font-size="12" font-family="Liberation Mono, C
 # its title, like the other subtitles; sy is 5 px below the last line of text
 QR_TITLE = qy - 12
 assert QR_TITLE - (sy - 5) >= HEAD_GAP - 2, 'no room for the QR code: %.1f px' % (QR_TITLE - sy + 5)
-svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Learn To Play</text>' % (side_x, QR_TITLE))
+svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">For More Information</text>' % (side_x, QR_TITLE))
 svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
