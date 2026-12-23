@@ -19,20 +19,23 @@ function tables(rule) {
     assert.equal(rows.length, 21);
     return rows;
   };
-  return { plain: read('Overall expected value of the game, %'),
-           insured: read('Overall expected value of the game with insurance') };
+  const games = [];
+  for (const surrender of [false, true])
+    for (const insurance of [false, true])
+      games.push({ surrender, insurance, rows: read('Overall expected value of the game ' + (surrender ? 'with' : 'without') +
+                                                   ' surrender' + (insurance ? ' and insurance taken whenever it pays' : '') + ', %') });
+  return games;
 }
 
 for (const rule of ['S17', 'H17']) {
-  test(`gameEV matches the chart's ${rule} solution, with and without insurance`, () => {
-    const t = tables(rule);
-    for (const [kind, insurance] of [['plain', false], ['insured', true]])
-      for (const [x, evs] of t[kind]) {
+  test(`gameEV matches the chart's ${rule} solution, with and without surrender and insurance`, () => {
+    for (const { surrender, insurance, rows } of tables(rule))
+      for (const [x, evs] of rows) {
         assert.equal(evs.length, 11);
         evs.forEach((want, y) => {
-          const got = 100 * A.gameEV(x, y, { h17: rule === 'H17', insurance });
+          const got = 100 * A.gameEV(x, y, { h17: rule === 'H17', insurance, surrender });
           // the table is rounded, and sampled in slices of y
-          assert.ok(Math.abs(got - want) < 0.002, `${kind} x=${x} y=${y}: ${got} vs ${want}`);
+          assert.ok(Math.abs(got - want) < 0.002, `surrender ${surrender} insurance ${insurance} x=${x} y=${y}: ${got} vs ${want}`);
         });
       }
   });
@@ -45,6 +48,12 @@ test('bet: a full deck is low, and insurance widens the high region', () => {
   assert.equal(A.betHigh({ x: 1.3, y: 4 }, { h17 }), true);
   assert.equal(A.betHigh({ x: 1.6, y: 1 }, { h17 }), false);     // 1.77, or 1.47 with insurance
   assert.equal(A.betHigh({ x: 1.6, y: 1 }, { h17, insurance: true }), true);
+});
+
+test('the EV includes surrender only when asked to', () => {
+  const c = { x: 1, y: 4 };                                      // H17 curve: 1.18, or 0.92 with surrender
+  assert.equal(A.betHigh(c, { h17: true }), false);
+  assert.equal(A.betHigh(c, { h17: true, surrender: true }), true);
 });
 
 test('insurance: take it above x = 2y - 16/3', () => {

@@ -7,7 +7,7 @@
 # deck remaining, up), clipped to the view --xrange by --yrange,
 # colored by the best play.  The colors are the strategy chart's in
 # www/style.css.  A larger square shows where the whole game has a positive
-# expected value.
+# expected value, and where it takes surrender, insurance or both.
 #
 # The regions are drawn from the exact solution: each boundary is a curve
 # x = r(y), a root of a polynomial p(x, y), followed numerically within each
@@ -27,26 +27,40 @@ parser.add_argument('--samples', type=int, default=640,
                     help='points per boundary curve over the y-range shown (default 640)')
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
 parser.add_argument('--yrange', default='0,10', help='ace density range shown (default 0,10)')
-parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes (default: all CPUs)')
+parser.add_argument('--no-surrender', action='store_true',
+                    help='draw the game without late surrender (default out file: ace_strategy_<rule>_nosurrender.svg)')
+parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes, 4 at most (default: all CPUs)')
 parser.add_argument('--source', default='https://freesoft.org/blackjack', help='source URL, as a QR code and text at the foot')
 args = parser.parse_args(sys.argv[1:])
 
 files = args.solution.split(',') if args.solution else solution_files(args.rule)
-args.out = args.out or 'ace_strategy_%s.svg' % args.rule
+args.out = args.out or 'ace_strategy_%s%s.svg' % (args.rule, '_nosurrender' if args.no_surrender else '')
 # The traced curves are cached: loading the solutions takes many minutes, and
 # a change of layout needs only the curves.
 CACHE = 'ace_diagram_%s.cache.sobj' % args.rule
-CACHE_KEY = ([(f, os.path.getsize(f), os.path.getmtime(f)) for f in files], args.samples, args.xrange, args.yrange)
+CACHE_KEY = ([(f, os.path.getsize(f), os.path.getmtime(f)) for f in files], args.samples, args.xrange, args.yrange, 'surrender')
 cached = load(CACHE) if os.path.exists(CACHE) else None
-if cached and cached['key'] == CACHE_KEY:
-    sol = cached['sol']
-    # a cache from before the insurance curve needs the solution for it, but
-    # not a new trace of the squares
-    cells = None if 'insurance' in cached else load_solution(files)['cells']
-else:
+if not (cached and cached['key'] == CACHE_KEY):
     cached = None
-    sol = load_solution(files)
-    cells = sol['cells']
+
+def solution_info(s):
+    # all of a solution but the slices
+    return dict({k: s[k] for k in s if k not in ('cells', 'Q')}, ncells=len(s['cells']))
+
+if cached:
+    sol = cached['sol']
+else:
+    # The slices of a whole solution take some 18 GB of memory, so the files
+    # are traced one at a time in processes of their own (see trace_file),
+    # after a first look for the y-ranges.  The names give those if they can:
+    # ace_strategy_<rule>_y<from>-<to>.sobj; loading a file just to ask takes long.
+    import re
+    ranges = [re.search(r'_y(\d+)-(\d+)\.sobj$', f) for f in files]
+    assert files and all(ranges), 'solution files must be named ..._y<from>-<to>.sobj'
+    pieces = sorted((int(m.group(1)), int(m.group(2)), f) for (m, f) in zip(ranges, files))
+    for (p, q) in zip(pieces, pieces[1:]):
+        assert p[1] == q[0], 'the solution files leave a gap or overlap at y = %d' % p[1]
+    sol = {'YMIN': QQ(pieces[0][0]), 'YMAX': QQ(pieces[-1][1]), 'h17': args.rule == 'H17', 'ROW_NAMES': ROW_NAMES}
 H17 = sol.get('h17', False)        # solutions from before the option are S17
 assert H17 == (args.rule == 'H17'), '%s is a %s solution' % (files, 'H17' if H17 else 'S17')
 (YMIN, YMAX) = (sol['YMIN'], sol['YMAX'])
@@ -57,8 +71,15 @@ assert XMIN <= VX0 < VX1 <= XMAX and YMIN <= VY0 < VY1 <= YMAX, 'view outside th
 names = sol['ROW_NAMES']
 
 COLORS = {'H': '#5fae3e', 'S': '#e2302b', 'D': '#b48fc6', 'Ds': '#e879b0', 'P': '#f4e83a',
-          '+': '#2f9e5b', '-': '#5b6b78', '+ins': '#0f4f2a'}
+          # surrender: a dark shade of the play it replaces
+          'Xh': '#2c5c1b', 'Xs': '#7d1210', 'Xp': '#9a8f0c',
+          # who is ahead: the player always, or only with ...
+          '+': '#2f9e5b', '-': '#5b6b78', '+ins': '#0f4f2a',
+          '+either': '#0f4f2a', '+sur': '#e0b52c', '+both': '#c8601e'}
 LEGEND = [('H', 'hit'), ('S', 'stand'), ('D', 'double, else hit'), ('Ds', 'double, else stand'), ('P', 'split')]
+# beside the play each replaces
+LEGEND_X = {} if args.no_surrender else {'H': ('Xh', 'surrender, else hit'), 'S': ('Xs', 'surrender, else stand'),
+                                         'P': ('Xp', 'surrender, else split')}
 
 # Drawing only needs the curves to a fraction of a pixel, so they are
 # followed in double precision with numpy.  x is scaled by 1/10, which puts
@@ -222,8 +243,8 @@ class Panel:
     def Y(self, yv):
         return self.y0 + self.h - (float(yv) - float(VY0)) / float(VY1 - VY0) * self.h
 
-def trace_regions(get_packed):
-    # get_packed(c): the packed PW of a square for the y-cell c.  Returns a
+def trace_regions(cells, get_packed):
+    # get_packed(c): the packed PW of a square for the y-cell c of cells.  Returns a
     # list of (plays, L, U, ys, xs): consecutive cells with the same plays in
     # the same order are one group (the boundary curves are continuous across
     # cells, even where their polynomial changes), and xs[k][i] is the x of
@@ -249,8 +270,9 @@ def ins_index(yv):
     # insurance pays when x is above this (see ace_strategy.sage)
     return 2 * yv - 16 / 3
 
-def trace_insurance(groups):
-    # groups: the sign of the overall EV, from trace_regions.  Insurance, taken
+def trace_insurance(cells, groups, parts):
+    # groups: the sign of an overall EV, from trace_regions, and parts: what in
+    # the solution adds up to that EV.  Insurance, taken
     # whenever it pays, adds (y/52) (1/2) (16 + 3x - 6y)/104 to the EV above
     # its index.  Where the index is below a break-even count, that moves the
     # break-even count down.  Returns bands, each a list of (y, x with
@@ -271,14 +293,17 @@ def trace_insurance(groups):
         return v
     def solve(c, yf, xb):
         yv = R(yf)
-        brs = [b[0] for b in curve_points(c['ev'], c['y0'], [yf])]
+        brs = {part: [b[0] for b in curve_points(c[part], c['y0'], [yf])] for part in parts}
         q = in_x(Q, yv)           # the same Q in every solution
         polys = {}
         def ev(xv):
-            i = sum(1 for b in brs if b < xv)
-            if i not in polys:
-                polys[i] = in_x(c['ev'][1][i], yv)
-            return horner(polys[i], xv) / horner(q, xv)
+            total = 0
+            for part in parts:
+                i = sum(1 for b in brs[part] if b < xv)
+                if (part, i) not in polys:
+                    polys[part, i] = in_x(c[part][1][i], yv)
+                total += horner(polys[part, i], xv)
+            return total / horner(q, xv)
         # not quite 0 where a play changes inside a slice of a sampled solution;
         # 2e-5 is about 0.004 counts, a tenth of a pixel
         assert abs(ev(R(xb))) < 2e-5, 'the EV is not 0 at the break-even count'
@@ -311,17 +336,18 @@ def trace_insurance(groups):
                 bands.append(band)
     return bands
 
-def draw_insurance(panel, bands, svg):
+def draw_insurance(panel, bands, svg, color):
     for band in bands:
         with_ins = [(panel.X(xi), panel.Y(yv)) for (yv, xi, xb) in band]
         without = [(panel.X(xb), panel.Y(yv)) for (yv, xi, xb) in band]
-        polygon(svg, with_ins + without[::-1], panel, COLORS['+ins'])
+        polygon(svg, with_ins + without[::-1], panel, color)
         for line in (with_ins, without):
             for run in clip_polyline(line, panel):
                 svg.append('<polyline points="%s" fill="none" stroke="#222" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>'
                            % ' '.join('%.2f,%.2f' % pt for pt in run))
 
-def draw_regions(panel, groups, svg):
+def draw_regions(panel, groups, svg, colors=COLORS):
+    # colors: a play left out of it is not painted, only outlined
     # groups: from trace_regions.  In a partial solution, y-ranges not yet
     # solved are left hatched.
     if sol.get('partial'):
@@ -331,18 +357,22 @@ def draw_regions(panel, groups, svg):
     edges = []
     for (sig, L, U, ys, xs) in groups:
         if len(sig) == 1:
+            if sig[0] not in colors:
+                continue
             polygon(svg, [(panel.x0, panel.Y(L)), (panel.x0, panel.Y(U)), (panel.x0 + panel.w, panel.Y(U)),
-                          (panel.x0 + panel.w, panel.Y(L))], panel, COLORS[sig[0]])
+                          (panel.x0 + panel.w, panel.Y(L))], panel, colors[sig[0]])
             continue
         bounds = [[xlo] * len(ys)] + xs + [[xhi] * len(ys)]
         for (k, v) in enumerate(sig):
+            if v not in colors:
+                continue
             (left, right) = (bounds[k], bounds[k + 1])
             pts = [(panel.X(left[0]), panel.Y(L))] + \
                   [(panel.X(left[i]), panel.Y(ys[i])) for i in range(len(ys))] + \
                   [(panel.X(left[-1]), panel.Y(U)), (panel.X(right[-1]), panel.Y(U))] + \
                   [(panel.X(right[i]), panel.Y(ys[i])) for i in reversed(range(len(ys)))] + \
                   [(panel.X(right[0]), panel.Y(L))]
-            polygon(svg, pts, panel, COLORS[v], ' stroke="%s" stroke-width="0.25"' % COLORS[v])
+            polygon(svg, pts, panel, colors[v], ' stroke="%s" stroke-width="0.25"' % colors[v])
         for line in xs:
             edges += clip_polyline([(panel.X(line[i]), panel.Y(ys[i])) for i in range(len(ys))], panel)
     # where a region opens or closes between two groups, its edge runs along
@@ -415,33 +445,82 @@ svg.append('<text x="%.1f" y="%d" font-size="20" font-weight="bold" text-anchor=
 for (j, up) in enumerate(UPS):
     svg.append('<text x="%.1f" y="%d" font-size="14" font-weight="bold" text-anchor="middle">%s</text>'
                % (LEFT + j * (SQ + GAP) + SQ / 2, TOP - 6, up_name(up)))
-def trace_row(i):
-    if i is None:
-        return trace_regions(lambda c: c['ev_sign'])
-    return [trace_regions(lambda c, j=j: c['cells'][i][j]) for j in range(len(UPS))]
+# the sign of the overall EV without and with surrender, and what adds up to it
+EVS = {'ev_sign': ('ev',), 'ev_sur_sign': ('ev', 'sur_gain')}
+
+def trace_file(piece):
+    # everything drawn from one solution file: its regions (of the squares by
+    # row, and of the EVs by name), its insurance bands and its solution_info
+    (lo, hi, path) = piece
+    s = load(path)
+    cells = s['cells']
+    assert 'ev_sur_sign' in cells[0], '%s is from before surrender was added: solve it again' % path
+    assert (s['YMIN'], s['YMAX']) == (lo, hi) and s.get('h17', False) == H17 and s['ROW_NAMES'] == names, \
+        '%s is not the solution its name says' % path
+    regions = {i: [trace_regions(cells, lambda c: c['cells'][i][j]) for j in range(len(UPS))] for i in ORDER}
+    for which in EVS:
+        regions[which] = trace_regions(cells, lambda c: c[which])
+    insurance = {which: trace_insurance(cells, regions[which], EVS[which]) for which in EVS}
+    return (regions, insurance, solution_info(s))
+
+def join_groups(parts):
+    # the regions of one square from consecutive files, as trace_regions would
+    # have made them from all the slices at once
+    out = []
+    for g in [g for part in parts for g in part]:
+        if out and out[-1][0] == g[0] and out[-1][2] == g[1]:
+            last = out[-1]
+            out[-1] = [g[0], last[1], g[2], last[3] + g[3], [p + q for (p, q) in zip(last[4], g[4])]]
+        else:
+            out.append(g)
+    return out
+
+def join_bands(parts):
+    # likewise for the insurance bands: a band that is still open at the end
+    # of a file goes on in the next
+    out = []
+    for band in [band for part in parts for band in part]:
+        if out and abs(out[-1][-1][0] - band[0][0]) < 1e-6 and abs(out[-1][-1][2] - band[0][2]) < 1e-2:
+            out[-1] = out[-1] + band
+        else:
+            out.append(band)
+    return out
 
 if cached:
     regions = cached['regions']
-    if 'insurance' not in cached:
-        cached['insurance'] = trace_insurance(regions[None])
-        save(cached, CACHE)
     insurance = cached['insurance']
 else:
     import multiprocessing
-    regions = {}
-    todo = ORDER + [None]          # None: the sign of the overall EV
-    with multiprocessing.get_context('fork').Pool(args.jobs) as pool:
-        for (i, out) in zip(todo, pool.imap(trace_row, todo, chunksize=1)):
-            regions[i] = out
-            print('traced %s' % ('EV' if i is None else names[i]), file=sys.stderr, flush=True)
-    keep = {k: sol[k] for k in sol if k not in ('cells', 'Q')}
-    insurance = trace_insurance(regions[None])
-    save({'key': CACHE_KEY, 'sol': dict(keep, ncells=len(cells)), 'regions': regions, 'insurance': insurance}, CACHE)
+    parts = []
+    todo = [p for p in pieces if p[1] > VY0 and p[0] < VY1]
+    # each process holds one file, about 3 GB
+    with multiprocessing.get_context('fork').Pool(min(args.jobs, 4), maxtasksperchild=int(1)) as pool:
+        for (p, out) in zip(todo, pool.imap(trace_file, todo, chunksize=1)):
+            parts.append(out)
+            print('traced %s' % p[2], file=sys.stderr, flush=True)
+    regions = {i: [join_groups([p[0][i][j] for p in parts]) for j in range(len(UPS))] for i in ORDER}
+    for which in EVS:
+        regions[which] = join_groups([p[0][which] for p in parts])
+    insurance = {which: join_bands([p[1][which] for p in parts]) for which in EVS}
+    sol['ncells'] = sum(p[2]['ncells'] for p in parts)
+    sol['partial'] = any(p[2].get('partial') for p in parts)
+    save({'key': CACHE_KEY, 'sol': sol, 'regions': regions, 'insurance': insurance}, CACHE)
+
+def drop_surrender(groups):
+    # the regions of a square without surrender: Xh is H, and so on, and the
+    # boundaries between a play and itself go
+    out = []
+    for (sig, L, U, ys, xs) in groups:
+        plain = [v[1:].upper() if v[0] == 'X' else v for v in sig]
+        k = [k for k in range(len(xs)) if plain[k] != plain[k + 1]]
+        out.append([tuple(plain[:1] + [plain[i + 1] for i in k]), L, U, ys, [xs[i] for i in k]])
+    return out
 
 for i in ORDER:
     svg.append('<text x="%d" y="%.1f" font-size="13" text-anchor="end">%s</text>' % (LEFT - 8, row_y[i] + SQ / 2 + 4, names[i]))
     for j in range(len(UPS)):
-        draw_regions(Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ), regions[i][j], svg)
+        draw_regions(Panel(LEFT + j * (SQ + GAP), row_y[i], SQ, SQ),
+                     drop_surrender(regions[i][j]) if args.no_surrender else regions[i][j], svg)
 
 # from the bottom of what is above a subtitle to the subtitle's baseline
 # (a row of the legends is a 16 px box and 6 px of space)
@@ -451,19 +530,33 @@ sy = TOP + 44
 notes = ['Infinite deck; dealer %s soft 17, peeks;' % ('hits' if H17 else 'stands on'),
          'double any two cards, double after split;',
          'unlimited splits, split aces one card;',
-         'blackjack pays 3:2; no surrender.']
+         'blackjack pays 3:2; %s surrender.' % ('no' if args.no_surrender else 'late')]
 for line in notes:
     svg.append('<text x="%d" y="%d" font-size="12">%s</text>' % (side_x, sy, line))
     sy += 16
 sy += HEAD_GAP - 16
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Plays</text>' % (side_x, sy))
 sy += 12
-for (code, desc) in LEGEND:
+def legend_box(xv, code):
     svg.append('<rect x="%d" y="%d" width="22" height="16" fill="%s" stroke="#111" stroke-width="0.5"/>'
-               % (side_x, sy, COLORS[code]))
-    svg.append('<text x="%d" y="%d" font-size="13" font-weight="bold">%s</text>' % (side_x + 30, sy + 12, code))
-    svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 58, sy + 12, desc))
+               % (xv, sy, COLORS[code]))
+
+for (code, desc) in LEGEND:
+    for (xv, dx, entry) in ((side_x, 58, (code, desc)), (side_x + 176, 54, LEGEND_X.get(code))):
+        if entry:
+            legend_box(xv, entry[0])
+            svg.append('<text x="%d" y="%d" font-size="13" font-weight="bold">%s</text>' % (xv + 30, sy + 12, entry[0]))
+            svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (xv + dx, sy + 12, entry[1]))
     sy += 22
+
+def side_legend(rows):
+    # rows of one or two (color, words)
+    global sy
+    for row in rows:
+        for (xv, (code, desc)) in zip((side_x, side_x + 176), row):
+            legend_box(xv, code)
+            svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (xv + 30, sy + 12, desc))
+        sy += 22
 sy += HEAD_GAP - 6
 def axes(panel):
     # tick labels and axis titles under and left of a side panel
@@ -480,9 +573,32 @@ def axes(panel):
 
 big = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Overall EV of the game</text>' % (side_x, sy))
-draw_regions(big, regions[None], svg)
-draw_insurance(big, insurance, svg)
-guides(big, svg)                 # again, over the insurance band
+# Painted from the largest area to the smallest, each over the last: ahead with
+# surrender and insurance, with surrender, with insurance, and without either.
+# Each area holds the ones after it, except that nothing makes insurance alone
+# move the break-even count less than surrender alone: checked here.
+if args.no_surrender:
+    draw_regions(big, regions['ev_sign'], svg)
+    draw_insurance(big, insurance['ev_sign'], svg, COLORS['+ins'])
+    EV_LEGEND = [[('+', 'player ahead'), ('-', 'house ahead')], [('+ins', 'player ahead with insurance')]]
+else:
+    def least_x(yv):
+        # the break-even count with surrender alone (the one the player gets ahead at)
+        for (sig, L, U, ys, xs) in regions['ev_sur_sign']:
+            if L <= yv <= U:
+                return min([np.interp(yv, ys, xs[k]) for k in range(len(xs)) if sig[k + 1] == '+'], default=float(XMIN))
+    for band in insurance['ev_sign']:
+        for (yv, xi, xb) in band:
+            assert xi >= least_x(yv) - 1e-3, 'insurance alone does more than surrender alone at y = %s' % yv
+    draw_regions(big, regions['ev_sur_sign'], svg, {'+': COLORS['+sur'], '-': COLORS['-']})
+    draw_insurance(big, insurance['ev_sur_sign'], svg, COLORS['+both'])
+    draw_regions(big, regions['ev_sign'], svg, {'+': COLORS['+']})
+    draw_insurance(big, insurance['ev_sign'], svg, COLORS['+either'])
+    EV_LEGEND = [[('+', 'player ahead'), ('-', 'house ahead')],
+                 [('+either', 'player ahead with surrender or insurance')],
+                 [('+sur', 'player ahead with surrender')],
+                 [('+both', 'player ahead with surrender and insurance')]]
+guides(big, svg)                 # again, over the insurance bands
 axes(big)
 sy = big.y0 + big.h + 50
 if sol.get('partial'):
@@ -490,14 +606,12 @@ if sol.get('partial'):
                % (side_x, sy))
     svg.append('<text x="%d" y="%d" font-size="13">not yet solved</text>' % (side_x + 30, sy + 12))
     sy += 22
-for (code, desc) in [('+', 'player ahead'), ('+ins', 'player ahead with insurance'), ('-', 'house ahead')]:
-    svg.append('<rect x="%d" y="%d" width="22" height="16" fill="%s" stroke="#111" stroke-width="0.5"/>'
-               % (side_x, sy, COLORS[code]))
-    svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc))
-    sy += 22
+side_legend(EV_LEGEND)
 
 # insurance: take it when x > 2y - 16/3, a straight line (the insurance bet
-# is decided by one card, so its EV is linear in the card odds)
+# is decided by one card, so its EV is linear in the card odds).  Surrender
+# leaves it where it is: late surrender is only on offer once the dealer has
+# peeked, when the insurance bet is already settled
 sy += HEAD_GAP - 6
 ins = Panel(side_x + 40, sy + 22, 260, 260)
 svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Insurance (dealer shows an ace)</text>' % (side_x, sy))
@@ -512,11 +626,7 @@ for run in clip_polyline([pts[0], pts[1]], ins):
 guides(ins, svg)
 axes(ins)
 sy = ins.y0 + ins.h + 50
-for (code, desc) in [('+', 'insure'), ('-', "don't insure")]:
-    svg.append('<rect x="%d" y="%d" width="22" height="16" fill="%s" stroke="#111" stroke-width="0.5"/>'
-               % (side_x, sy, COLORS[code]))
-    svg.append('<text x="%d" y="%d" font-size="13">%s</text>' % (side_x + 30, sy + 12, desc.replace('>', '&gt;')))
-    sy += 22
+side_legend([[('+', 'insure'), ('-', "don't insure")]])
 
 # Ace density from the counts the trainer asks for: with D decks, after n
 # cards of which a are aces, there are y = (4D - a) / (D - n/52) aces per deck
@@ -660,4 +770,4 @@ svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
     fh.write('\n'.join(svg) + '\n')
-print('wrote %s (%d cells of the y-range)' % (args.out, len(cells) if cells else sol['ncells']), file=sys.stderr)
+print('wrote %s (%d cells of the y-range)' % (args.out, sol['ncells']), file=sys.stderr)

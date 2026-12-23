@@ -58,7 +58,8 @@
   }
 
   // EV of a round, per unit bet, before the cards are dealt.  insurance: also
-  // take insurance whenever it pays.
+  // take insurance whenever it pays.  surrender: late surrender is offered (the
+  // chart shows it; the trainer has none, so it doesn't pass this).
   function gameEV(x, y, opts) {
     const p = cardOdds(x, y);
     let ev = 0;
@@ -67,7 +68,7 @@
       const dealerBJ = up === 1 ? p[10] : up === 10 ? p[1] : 0;
       const natural = 2 * p[1] * p[10];
       ev += p[up] * dealerBJ * (natural - 1);
-      if (dealerBJ < 1) ev += p[up] * (1 - dealerBJ) * (1.5 * natural + playEV(p, up, opts.h17));
+      if (dealerBJ < 1) ev += p[up] * (1 - dealerBJ) * (1.5 * natural + playEV(p, up, opts.h17, opts.surrender));
     }
     if (opts.insurance) ev += p[1] * Math.max(0, 3 * p[10] - 1) / 2;
     return ev;
@@ -75,7 +76,7 @@
 
   // EV of playing every two-card hand but the naturals, weighted by its odds,
   // against `up` when the dealer has no blackjack.
-  function playEV(p, up, h17) {
+  function playEV(p, up, h17, surrender) {
     const d = dealerOdds(p, up, h17);
     const stands = [];
     for (let t = 0; t <= 21; t++) {
@@ -112,13 +113,15 @@
       for (let i = 0; i < 30; i++) hand = others + pair * Math.max(one(v), 2 * hand);
       return 2 * hand;
     }
+    // the first two cards can be given up for half the bet
+    const first = ev => (surrender ? Math.max(ev, -0.5) : ev);
     let ev = 0;
     for (let a = 1; a <= 10; a++) {
       if (!p[a]) continue;
       for (let b = a + 1; b <= 10; b++)
-        if (p[b] && !(a === 1 && b === 10)) ev += 2 * p[a] * p[b] * twoCards(a, b);
+        if (p[b] && !(a === 1 && b === 10)) ev += 2 * p[a] * p[b] * first(twoCards(a, b));
       const pair = a === 10 ? p[a] / 4 : p[a], plain = twoCards(a, a);
-      ev += p[a] * (pair * Math.max(plain, split(a)) + (p[a] - pair) * plain);
+      ev += p[a] * (pair * first(Math.max(plain, split(a))) + (p[a] - pair) * first(plain));
     }
     return ev;
   }

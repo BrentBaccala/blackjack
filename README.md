@@ -59,7 +59,7 @@ The 1990s casino that used to be there is in `/var/www/blackjack-1990s` on u24, 
 - The dealer draws only if at least one hand at any seat (human or machine) is neither busted nor a natural;
   otherwise the hole card is turned over and the dealer doesn't draw. Results show per hand.
 - Double on any first two cards, including after a split. Split only same-rank pairs (K-K yes, K-Q no), up to 4 hands per seat. Split aces get one card each, but if that card is another ace the hand may be re-split (still up to 4 hands); a split-aces hand can only stand or split.
-- No surrender. Insurance is only a quiz (see Bet and insurance).
+- No surrender (the Advanced Strategy Chart shows it; see Bet and insurance). Insurance is only a quiz.
 - **1s timer on busts** (`bustfade=1`): when any hand busts (yours, a split hand, a machine player's, or the dealer's),
   its cards stay up for one second and are then taken off the table; play continues straight after.
   Its place shows **Bust**. Without the option busted cards stay until the round ends.
@@ -103,14 +103,17 @@ Two optional yes/no prompts, graded against the two large graphs on the Advanced
 
 - **Prompt for bet** (`bet=1`): Low or High, before each hand is dealt. High is right where the graph "Overall EV of the game"
   has the player ahead, for the S17/H17 rule in use. If the insurance prompt is on too, that includes the
-  "player ahead with insurance" region; if not, there's no insurance in the game and that region is Low.
+  "player ahead with surrender or insurance" region; if not, there's no insurance in the game and that region is Low.
+  The trainer has no surrender, so the chart's regions that need it ("player ahead with surrender" and
+  "with surrender and insurance") are always Low.
 - **Prompt for insurance** (`ins=1`): Decline or Accept, once per round when the dealer shows an ace, after the deal and
   before the dealer peeks. Accept is right when the true count is above 2 × ace density − 16/3, the line in the graph "Insurance".
 - Both use the exact Hi-Lo true count (running count / decks remaining) and ace density (aces remaining / decks remaining)
   from the face-up cards, not rounded to whole or half decks. A wrong answer shows them:
   `✗ Bet low; should be high (true count +1.8, ace density 4.6)`.
 - The EV is computed at the exact counts by `gameEV()` in `advanced.js`, with the chart's card model, rather than read off
-  the drawn curves, so it also covers counts beyond the edges of the chart. The tests compare it with the EV tables in `sage/ace_strategy_*.out`.
+  the drawn curves, so it also covers counts beyond the edges of the chart. It can include late surrender
+  (`surrender: true`), which the trainer doesn't use. The tests compare it with the EV tables in `sage/ace_strategy_*.out`.
 - The summary has a row for each.
 
 ## Basic strategy

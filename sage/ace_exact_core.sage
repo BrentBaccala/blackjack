@@ -478,6 +478,42 @@ def pair_code(c, up):
     hand = (2 * c, c == 1)
     return choose(split_ev(c, up), best_ev(hand[0], hand[1], up), 'P', strategy_code(hand, up))
 
+# Late surrender: once the dealer has peeked and has no blackjack, the first
+# two cards may be given up for half the bet, -1/2 (times NOBJ[up] here).  It
+# isn't allowed after a split, so it changes none of the EVs above, only the
+# play of the first two cards, wherever the best of the rest is below -1/2.
+#
+# There the play is X with the best other play after it, for a game without
+# surrender: Xh, Xs, Xp.  There is no Xd: a double is worth twice what hitting
+# once and then standing is, and hitting is worth at least that, so where a
+# double loses at all, hitting loses less.  Without the X, a chart is the one
+# for no surrender (see without_surrender).
+
+def surrender_code(code, ev, up):
+    x_code = PW(code.breaks, ['X' + v.lower() for v in code.values])
+    out = choose(ev, -NOBJ[up] / 2, code, x_code)
+    assert all(v in ('H', 'S', 'D', 'Ds', 'P', 'Xh', 'Xs', 'Xp') for v in out.values), out.values
+    return out
+
+def hand_chart(hand, up):
+    return surrender_code(strategy_code(hand, up), best_ev(hand[0], hand[1], up), up)
+
+def pair_chart(c, up):
+    return surrender_code(pair_code(c, up), pw_max(split_ev(c, up), best_ev(2 * c, c == 1, up)), up)
+
+def without_surrender(packed):
+    # a packed chart cell as it is with no surrender: the surrendered pieces
+    # join the neighbours with the same play
+    (breaks, values) = ([], [])
+    for (b, v) in zip([None] + packed[0], packed[1]):
+        v = v[1:].upper() if v[0] == 'X' else v
+        if not values:
+            values.append(v)
+        elif v != values[-1]:
+            breaks.append(b)
+            values.append(v)
+    return (breaks, values)
+
 # A split brings in 1/(1 - 2q) for the pair's rank (see split_ev), which
 # takes three different values: low cards, tens and aces (neutral cards
 # give a constant).  hand_ev is kept multiplied by NOBJ[up] and by Q, their
@@ -499,7 +535,11 @@ def game_ev():
     # A non-pair hand's EV depends only on its total and softness, so the
     # odds of the hands are summed first, as polynomials, and each distinct
     # hand EV is weighted once.
+    #
+    # Returned without surrender, and with it what surrender adds, the odds of
+    # each hand times max(0, -1/2 - its EV), also multiplied by Q.
     ev = as_pw(R(0))
+    gain = as_pw(R(0))
     cards = CARDS_R
     for (up, up_odds) in cards:
         bj = to_R(dealer_blackjack_odds(up))
@@ -527,7 +567,12 @@ def game_ev():
                 (total, soft) = key
                 hev = hand_ev(1 if soft else 2, total - (1 if soft else 2), False, up)
             ev = ev + hev * w
-    return ev
+            if key[0] != 'bj':
+                half = -NOBJ[up] * Q / 2
+                g = choose(hev, half, R(0), combine(lambda f: half - f, hev))
+                if g.breaks or g.values[0] != 0:
+                    gain = gain + g * w
+    return (ev, gain)
 
 CACHED = [hit_or_stand_ev, hit_ev, double_ev, best_ev, split_ev, hand_ev]
 
@@ -901,17 +946,20 @@ def pack(pw):
 def solve_at(y0):
     start_run(y0)
     t0 = time.time()
-    cells = [[strategy_code(h, up) for up in UPS] for h in HARD_HANDS + SOFT_HANDS] + \
-            [[pair_code(c, up) for up in UPS] for c in PAIR_CARDS]
+    cells = [[hand_chart(h, up) for up in UPS] for h in HARD_HANDS + SOFT_HANDS] + \
+            [[pair_chart(c, up) for up in UPS] for c in PAIR_CARDS]
     t1 = time.time()
-    ev = game_ev()
+    (ev, gain) = game_ev()
     ev_sign = choose(ev, R(0), '+', '-')
+    ev_sur_sign = choose(ev + gain, R(0), '+', '-')
     t2 = time.time()
     return {
         'y0': Y0,
         'cells': [[pack(pw) for pw in row] for row in cells],
-        'ev': pack(ev),                # the overall EV times Q
+        'ev': pack(ev),                # the overall EV times Q, without surrender
         'ev_sign': pack(ev_sign),
+        'sur_gain': pack(gain),        # what surrender adds to it, times Q
+        'ev_sur_sign': pack(ev_sur_sign),
         'singles': [POLYS[i] for i in SINGLES],
         'touch_min': [POLYS[i] for i in TOUCH_MIN],
         'touch_max': [POLYS[i] for i in TOUCH_MAX],
@@ -928,10 +976,20 @@ def solution_files(rule):
     import glob
     return sorted(f for f in glob.glob('ace_strategy_%s*.sobj' % rule) if '.state.' not in f and '.tmp.' not in f)
 
-def load_solution(paths):
+def load_solution(paths, ev_ys=None):
     # load the files and join their y-cells into one solution; where files
-    # overlap, the cell from the first file listed is used
-    sols = [load(f) for f in paths]
+    # overlap, the cell from the first file listed is used.  A slice takes
+    # about 45 MB of memory, most of it the EV: with ev_ys, a list of y, only
+    # the slices holding one of those keep theirs.
+    sols = []
+    for f in paths:
+        s = load(f)
+        assert 'sur_gain' in s['cells'][0], '%s is from before surrender was added: solve it again' % f
+        if ev_ys is not None:
+            for c in s['cells']:
+                if not any(c['L'] <= yy <= c['U'] for yy in ev_ys):
+                    del c['ev'], c['sur_gain']
+        sols.append(s)
     out = dict(sols[0])
     cells = sorted(((c['L'], k, c) for (k, s) in enumerate(sols) for c in s['cells']), key=lambda q: q[:2])
     if len(sols) > 1:

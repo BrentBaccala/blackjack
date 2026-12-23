@@ -14,6 +14,11 @@
 #    - dealer stands on soft 17 (S17), or hits it with --h17 (H17); every
 #      output file is named for the rule, e.g. ace_strategy_H17.sobj
 #    - double after split, dealer peeks for blackjack, blackjack pays 3:2
+#    - late surrender: after the peek the first two cards may be given up for
+#      half the bet, but not after a split.  The chart code is X with the best
+#      other play after it (Xh, Xs, Xp), and the EV is found both with and
+#      without surrender, so one solution serves for both games; --no-surrender
+#      leaves surrender out of the report
 #    - infinite deck: every card is drawn with the probabilities in next_card(),
 #      which stay the same for the whole round
 #
@@ -69,6 +74,9 @@
 #      insurance is taken whenever it pays.  Insurance doesn't change the
 #      playing strategy: the plays are only made when the dealer doesn't
 #      have blackjack, and then the insurance bet is already lost.
+#      Surrender doesn't change insurance either: it is late, so it too is
+#      only on offer once the insurance bet is lost.  What does move is
+#      where insurance, surrender, or both put the player ahead.
 
 import os
 import sys
@@ -93,6 +101,8 @@ parser.add_argument('--no-report', action='store_true', help='solve and save onl
 parser.add_argument('--samples', type=int, metavar='N',
                     help='instead of the certified decomposition, solve exactly at N evenly spaced y and take each '
                          'solution to hold over its 1/N of the y-range (see "Sampled mode" below)')
+parser.add_argument('--no-surrender', action='store_true',
+                    help='report the game without late surrender (the solution holds both)')
 parser.add_argument('--partial', action='store_true',
                     help='print the report from the cells finished so far (in the checkpoint file), and save them '
                          'as a partial solution for ace_diagram.sage; y-ranges not yet solved show as ?')
@@ -402,14 +412,31 @@ def play_pieces(packed, y0, y1):
     xs = [RF(XMIN)] + breaks_at(packed, y0, y1) + [RF(XMAX)]
     return [(v, xs[i], xs[i + 1]) for (i, v) in enumerate(packed[1])]
 
-def ev_at(solution, x1, y1):
+EV_BREAKS = {}         # (y0 of the slice, part, y) -> its breaks there, in order
+
+def ev_at(solution, x1, y1, surrender):
     c = cell_at(solution, y1)
     if c is None:
         return None
-    xs = breaks_at(c['ev'], c['y0'], y1)
-    i = sum(1 for xb in xs if xb < x1)
-    f = c['ev'][1][i]
-    return f(x1, y1) / solution['Q'](x1, y1)
+    total = 0
+    for part in ('ev', 'sur_gain') if surrender else ('ev',):
+        key = (c['y0'], part, y1)
+        if key not in EV_BREAKS:
+            EV_BREAKS[key] = breaks_at(c[part], c['y0'], y1)
+        xs = EV_BREAKS[key]
+        total += c[part][1][sum(1 for xb in xs if xb < x1)](x1, y1)
+    return total / solution['Q'](x1, y1)
+
+# the games the EVs are printed for: (with surrender?, words for the headings)
+GAMES = [(False, '')] if args.no_surrender else [(True, ' with surrender'), (False, ' without surrender')]
+
+def break_evens(solution, surrender, yy):
+    # the counts where the overall EV changes sign, with the sign after each
+    c = cell_at(solution, yy)
+    if c is None:
+        return None
+    pcs = play_pieces(c['ev_sur_sign' if surrender else 'ev_sign'], c['y0'], yy)
+    return [(p1[2], p2[0]) for (p1, p2) in zip(pcs, pcs[1:])]
 
 def report(solution):
     names = solution['ROW_NAMES']
@@ -418,7 +445,11 @@ def report(solution):
     COLW = int(14)
 
     assert solution.get('h17', False) == H17, 'the solution is for the other soft-17 rule (--h17)'
-    print('Dealer %s soft 17 (%s).' % ('hits' if H17 else 'stands on', RULE))
+    if args.no_surrender:
+        cells = [dict(c, cells=[[without_surrender(p) for p in row] for row in c['cells']]) for c in cells]
+        solution = dict(solution, cells=cells)
+    print('Dealer %s soft 17 (%s), %s surrender.' % ('hits' if H17 else 'stands on', RULE,
+                                                    'no' if args.no_surrender else 'late'))
     print('Hi-Lo true count x in [%s, %s], ace true count y (aces per deck remaining) in [%s, %s]'
           % (XMIN, XMAX, YMIN, YMAX))
     if solution.get('sampled'):
@@ -459,6 +490,8 @@ def report(solution):
         y_ref = c_ref['y0']
     print()
     print('Strategy at x = 0, y = %s (* = the play changes somewhere in the (x, y) rectangle)' % y_ref)
+    if not args.no_surrender:
+        print('Xh, Xs, Xp = surrender, else hit, stand, split')
     print('%-9s' % '' + ''.join('%6s' % up_name(up) for up in UPS))
     for (i, name) in enumerate(names):
         line = '%-9s' % name
@@ -529,21 +562,23 @@ def report(solution):
                                                                        float(hi_x[k]), vals[k + 1])
                 print('      y in (%.4f, %.4f)  %s' % (float(c1['L']), float(c2['U']), desc))
 
-    print()
-    print('Overall expected value of the game, % of the initial bet')
+    for (surrender, words) in GAMES:
+        print()
+        print('Overall expected value of the game%s, %% of the initial bet' % words)
+        ev_table(solution, YS, COLW, lambda x1, yy: ev_at(solution, x1, yy, surrender),
+                 lambda yy: break_evens(solution, surrender, yy))
+
+def ev_table(solution, YS, COLW, ev, evens):
     print('%-10s' % '' + ''.join('%*s' % (COLW, 'y=%s' % yy) for yy in YS))
     for x1 in range(XMIN, XMAX + 1):
-        evs = [ev_at(solution, QQ(x1), yy) for yy in YS]
+        evs = [ev(QQ(x1), yy) for yy in YS]
         print('  x = %+3d ' % x1 + ''.join('%*s' % (COLW, '?' if e is None else '%+.4f%%' % float(100 * e))
                                            for e in evs))
     line = 'break even'
     for yy in YS:
-        c = cell_at(solution, yy)
-        if c is None:
-            line += '%*s' % (COLW, '?')
-            continue
-        pcs = play_pieces(c['ev_sign'], c['y0'], yy)
-        line += ' %*s' % (COLW - 1, ','.join('x=%+.2f' % float(p1[2]) for (p1, p2) in zip(pcs, pcs[1:])) or 'none')
+        xs = evens(yy)
+        line += '%*s' % (COLW, '?') if xs is None else \
+                ' %*s' % (int(COLW - 1), ','.join('x=%+.2f' % float(xb) for (xb, sign) in xs) or 'none')
     print(line)
 
 # ---------------------------------------------------------------------------
@@ -566,8 +601,8 @@ INS_GAIN = (y / 52) * (1 / 2) * EV_INS     # where EV_INS > 0
 def ins_index(yy):
     return 2 * yy - QQ(16) / 3
 
-def ev_with_ins(solution, x1, y1):
-    e = ev_at(solution, x1, y1)
+def ev_with_ins(solution, x1, y1, surrender):
+    e = ev_at(solution, x1, y1, surrender)
     if e is None:
         return None
     return e + max(0, INS_GAIN(x=x1, y=y1))
@@ -588,39 +623,50 @@ def insurance_report(solution):
                                            for yy in YS))
     print('index     ' + ''.join('%*s' % (COLW, 'x>%+.2f' % float(ins_index(yy))) for yy in YS))
 
-    print()
-    print('Overall expected value of the game with insurance taken whenever it pays, % of the initial bet')
-    print('%-10s' % '' + ''.join('%*s' % (COLW, 'y=%s' % yy) for yy in YS))
-    for x1 in range(XMIN, XMAX + 1):
-        evs = [ev_with_ins(solution, QQ(x1), yy) for yy in YS]
-        print('  x = %+3d ' % x1 + ''.join('%*s' % (COLW, '?' if e is None else '%+.4f%%' % float(100 * e))
-                                           for e in evs))
     # break even: insurance adds nothing below its index, so a break-even
     # count below the index stays; one above it moves down, found by
-    # bisection between the index and the old break-even count
-    line = 'break even'
-    for yy in YS:
-        c = cell_at(solution, yy)
-        if c is None:
-            line += '%*s' % (COLW, '?')
-            continue
-        pcs = play_pieces(c['ev_sign'], c['y0'], yy)
-        xs = [p1[2] for (p1, p2) in zip(pcs, pcs[1:])]
+    # bisection between the index and the old break-even count.  (Only a
+    # count where the player gets ahead can move; the player falls behind
+    # again as x rises only at low x and high y, below the index.)
+    def evens_with_ins(surrender, yy):
+        xs = break_evens(solution, surrender, yy)
+        if xs is None:
+            return None
         out = []
-        for xb in xs:
+        for (xb, sign) in xs:
             if xb > ins_index(yy):
+                assert sign == '+'
                 # bisect ev_with_ins on (index, xb)
                 (lo, hi) = (RF(ins_index(yy)), RF(xb))
                 for _ in range(50):
                     mid = (lo + hi) / 2
-                    if ev_with_ins(solution, mid, yy) < 0:
+                    if ev_with_ins(solution, mid, yy, surrender) < 0:
                         lo = mid
                     else:
                         hi = mid
                 xb = hi
-            out.append('x=%+.2f' % float(xb))
-        line += ' %*s' % (COLW - 1, ','.join(out) or 'none')
-    print(line)
+            out.append((xb, sign))
+        return out
+
+    evens = {}
+    for (surrender, words) in GAMES:
+        print()
+        print('Overall expected value of the game%s and insurance taken whenever it pays, %% of the initial bet'
+              % (words or ' with no surrender'))
+        evens[surrender] = {yy: evens_with_ins(surrender, yy) for yy in YS}
+        ev_table(solution, YS, COLW, lambda x1, yy: ev_with_ins(solution, x1, yy, surrender), evens[surrender].get)
+
+    if not args.no_surrender:
+        print()
+        print('Break-even counts together: what surrender and insurance do to the betting decision')
+        print('%-24s' % '' + ''.join('%*s' % (COLW, 'y=%s' % yy) for yy in YS))
+        for (words, f) in [('neither', lambda yy: break_evens(solution, False, yy)),
+                           ('insurance', lambda yy: evens[False][yy]),
+                           ('surrender', lambda yy: break_evens(solution, True, yy)),
+                           ('surrender and insurance', lambda yy: evens[True][yy])]:
+            print('%-24s' % words + ''.join('%*s' % (COLW, '?' if f(yy) is None else
+                                                     ','.join('%+.2f' % float(xb) for (xb, sign) in f(yy)) or 'none')
+                                            for yy in YS))
 
 if __name__ == '__main__':
     if args.partial:
@@ -629,7 +675,7 @@ if __name__ == '__main__':
                     'h17': H17, 'ROW_NAMES': ROW_NAMES, 'UPS': UPS, 'cells': sorted(state['cells'], key=lambda c: ylt_key()(c['L']))}
         save_atomic(solution, args.save)
     elif args.report_only:
-        solution = load_solution([args.save] if SAVE_GIVEN else solution_files(RULE))
+        solution = load_solution([args.save] if SAVE_GIVEN else solution_files(RULE), ev_ys=range(101))   # the report's y are whole
         (YMIN, YMAX) = (solution['YMIN'], solution['YMAX'])
     elif args.samples:
         solution = solve_sampled(args.samples)

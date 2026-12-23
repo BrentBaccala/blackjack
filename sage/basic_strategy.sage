@@ -9,7 +9,17 @@
 #      gets the last split, and changes the results very little)
 #    - split aces get only one card on each hand, but if that card is another
 #      ace, you may re-split (the same rule as www/game.js)
+#    - late surrender: after the dealer has peeked and doesn't have blackjack,
+#      the player may give up the first two cards for half the bet; not after
+#      a split.  --no-surrender leaves it out
 #    - infinite deck: every card is drawn with the probabilities in next_card()
+
+import sys
+import argparse
+
+parser = argparse.ArgumentParser(description='Blackjack basic strategy and EV of the game, from first principles')
+parser.add_argument('--no-surrender', action='store_true', help='no late surrender')
+SURRENDER = not parser.parse_args(sys.argv[1:]).no_surrender
 
 def next_card():
     return [(n, 1/13) for n in range(1,10)] + [(10, 4/13)]
@@ -212,9 +222,32 @@ def strategy_code(hand, dealer_up_card):
         return 'D' if hit > stand else 'Ds'
     return 'H' if hit > stand else 'S'
 
-strategy = {up: {hand: strategy_code(hand, up) for hand in HARD_HANDS + SOFT_HANDS} for up in range(1,11)}
+# Late surrender loses half the bet, so it is right when every other play
+# loses more than that.  The chart code is X with the best other play after
+# it, for a game without surrender: Xh, Xs, or Xp for a pair.  There is no
+# Xd: a double is worth twice what hitting once and standing is, so where it
+# loses at all, hitting loses less.
+#
+# Surrender is only for the first two cards, so the EVs of hitting and
+# splitting above are the same with it as without.
+
+SURRENDER_EV = -1/2
+
+def surrender_code(code, ev):
+    if not SURRENDER or ev >= SURRENDER_EV:
+        return code
+    assert code in ('H', 'S', 'P'), 'surrender or %s' % code
+    return 'X' + code.lower()
+
+def hand_code(hand, up):
+    (total, soft) = hand
+    ev = max(stand_ev_table[up][best_total(total, soft)], hit_ev(total, soft, up), double_ev(total, soft, up))
+    return surrender_code(strategy_code(hand, up), ev)
+
+strategy = {up: {hand: hand_code(hand, up) for hand in HARD_HANDS + SOFT_HANDS} for up in range(1,11)}
 print()
-print_by_hand('Basic strategy, no pairs (H, S, D = double else hit, Ds = double else stand)',
+print_by_hand('Basic strategy, no pairs (H, S, D = double else hit, Ds = double else stand%s)'
+              % (', Xh / Xs = surrender else hit / stand' if SURRENDER else ''),
               strategy, lambda a: a)
 
 # Player's expected value for splitting, in units of the original bet:
@@ -295,12 +328,12 @@ print_by_pair('Player EV for the pair played as a total (best of stand, hit, dou
 
 # Pair strategy: P if splitting is best, else the chart code for the total
 def pair_code(c, dealer_up_card):
-    if split_ev_table[dealer_up_card][c] > no_split_ev(c, dealer_up_card):
-        return 'P'
-    return strategy_code((2 * c, c == 1), dealer_up_card)
+    (split, no_split) = (split_ev_table[dealer_up_card][c], no_split_ev(c, dealer_up_card))
+    code = 'P' if split > no_split else strategy_code((2 * c, c == 1), dealer_up_card)
+    return surrender_code(code, max(split, no_split))
 
 print()
-print_by_pair('Basic strategy for pairs (P = split)', pair_code)
+print_by_pair('Basic strategy for pairs (P = split%s)' % (', Xp = surrender else split' if SURRENDER else ''), pair_code)
 
 # Overall expected value of the game, in units of the initial bet, playing
 # the strategy above.
@@ -311,7 +344,8 @@ print_by_pair('Basic strategy for pairs (P = split)', pair_code)
 #      has blackjack, which pushes
 #    - player blackjack (dealer doesn't have one): pays 3:2
 #    - otherwise: the best of stand, hit, double and (for a pair) split,
-#      from the tables above, which are already given no dealer blackjack
+#      from the tables above, which are already given no dealer blackjack;
+#      or surrender, if that's better
 #
 # The player's cards are dealt by rank, each 1/13, so a pair is two cards
 # of the same rank (K-K, not K-Q).
@@ -325,7 +359,7 @@ def dealer_blackjack_odds(dealer_up_card):
     return sum(odds for (card, odds) in next_card() if is_blackjack(dealer_up_card, card))
 
 # EV of the player's first two cards, of values c1 and c2, given no dealer blackjack
-def hand_ev(c1, c2, pair, dealer_up_card):
+def hand_ev(c1, c2, pair, dealer_up_card, surrender):
     if is_blackjack(c1, c2):
         return 3/2
     total = c1 + c2
@@ -334,9 +368,9 @@ def hand_ev(c1, c2, pair, dealer_up_card):
              hit_ev(total, soft, dealer_up_card), double_ev(total, soft, dealer_up_card))
     if pair:
         ev = max(ev, split_ev_table[dealer_up_card][c1])
-    return ev
+    return max(ev, SURRENDER_EV) if surrender else ev
 
-def game_ev():
+def game_ev(surrender):
     ev = 0
     for (dealer_up_card, up_odds) in next_card():
         bj = dealer_blackjack_odds(dealer_up_card)
@@ -345,9 +379,11 @@ def game_ev():
                 odds = up_odds * p1 * p2
                 if bj:
                     ev += odds * bj * (0 if is_blackjack(c1, c2) else -1)
-                ev += odds * (1 - bj) * hand_ev(c1, c2, i == j, dealer_up_card)
+                ev += odds * (1 - bj) * hand_ev(c1, c2, i == j, dealer_up_card, surrender)
     return ev
 
-overall_ev = game_ev()
 print()
-print('Overall expected value of the game: %.5f%% of the initial bet' % float(100 * overall_ev))
+for surrender in ([True, False] if SURRENDER else [False]):
+    print('Overall expected value of the game%s: %.5f%% of the initial bet'
+          % ((', with surrender' if surrender else ', without surrender') if SURRENDER else '',
+             float(100 * game_ev(surrender))))

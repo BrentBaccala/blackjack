@@ -21,6 +21,9 @@
 #                    optimal since a piece of a good piece is good.  Pieces
 #                    needn't join (some boundaries jump).
 #
+# Only the boundaries of the game without surrender are measured, over y in
+# --yrange.
+#
 # The boundary points are cached in --cache, so a rerun needn't load the
 # solution.
 
@@ -33,13 +36,13 @@ load(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), 'ace_exact_core
 
 parser = argparse.ArgumentParser(description='Measure how far the ace_strategy.sage boundaries are from straight lines')
 parser.add_argument('--rule', choices=['S17', 'H17'], default='S17', help='dealer stands (S17) or hits (H17) soft 17')
-parser.add_argument('--solution', help='solution file (default ace_strategy_<rule>.sobj)')
+parser.add_argument('--solution', help='solution files, comma-separated (default: every ace_strategy_<rule>*.sobj)')
+parser.add_argument('--yrange', default='2,6', help='ace density range measured (default 2,6)')
 parser.add_argument('--min-points', type=int, default=10, help='skip boundary runs with fewer sample points (default 10)')
 parser.add_argument('--cache', help='cache of the boundary points (default ace_curvature_<rule>.pts.sobj)')
 parser.add_argument('--piecewise', action='store_true', help='also fit piecewise linear and piecewise quadratic')
 parser.add_argument('--tol', default='0.05,0.1,0.34', help='tolerances for the free-piece counts (default 0.05,0.1,0.34)')
 args = parser.parse_args(sys.argv[1:])
-args.solution = args.solution or 'ace_strategy_%s.sobj' % args.rule
 args.cache = args.cache or 'ace_curvature_%s.pts.sobj' % args.rule
 
 PIXEL = 20.0 / 58
@@ -48,14 +51,16 @@ TOLS = [float(t) for t in args.tol.split(',')]
 if os.path.exists(args.cache):
     (names, series_all) = load(args.cache)
 else:
-    sol = load(args.solution)
+    (ylo, yhi) = [QQ(v) for v in args.yrange.split(',')]
+    sol = load_solution(args.solution.split(',') if args.solution else solution_files(args.rule), ev_ys=[])
+    cells = [c for c in sol['cells'] if ylo <= c['L'] and c['U'] <= yhi]
     names = sol['ROW_NAMES']
     series_all = []
     for (i, name) in enumerate(names):
         for (j, up) in enumerate(UPS):
             series = {}
-            for c in sol['cells']:
-                (brs, vals) = c['cells'][i][j]
+            for c in cells:
+                (brs, vals) = without_surrender(c['cells'][i][j])
                 for (k, (p, x0)) in enumerate(brs):
                     key = (vals[k], vals[k + 1])
                     series.setdefault(key, []).append((float(c['y0']), float(x0), p.degree(x), p.degree(y), str(p)))

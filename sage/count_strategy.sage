@@ -11,6 +11,8 @@
 #    - split aces get only one card on each hand, but if that card is another
 #      ace, you may re-split (the same rule as www/game.js)
 #    - double after split, dealer peeks for blackjack, blackjack pays 3:2
+#    - late surrender of the first two cards for half the bet, after the
+#      dealer peeks and not after a split; --no-surrender leaves it out
 #    - infinite deck: every card is drawn with the probabilities in next_card(),
 #      which stay the same for the whole round
 #
@@ -52,7 +54,9 @@ parser.add_argument('--spread', type=float, metavar='M',
 parser.add_argument('--decks', type=int, default=6, help='decks in the shoe, for --spread (default 6)')
 parser.add_argument('--penetration', type=float, default=0.75,
                     help='fraction of the shoe dealt before the shuffle, for --spread (default 0.75)')
+parser.add_argument('--no-surrender', action='store_true', help='no late surrender')
 args = parser.parse_args(sys.argv[1:])
+SURRENDER = not args.no_surrender
 BASIC_STRATEGY = args.basic_strategy
 
 R.<x> = QQ[]
@@ -278,7 +282,8 @@ def split_ev(c, up):
 
 # ---------------------------------------------------------------------------
 # Strategy chart, with codes as in www/strategy.js: H, S, D (double, else
-# hit), Ds (double, else stand), P (split)
+# hit), Ds (double, else stand), P (split), and Xh, Xs, Xp (surrender, else
+# hit, stand, split; see basic_strategy.sage for why there is no Xd)
 
 HARD_HANDS = [(t, False) for t in range(5,21)]
 SOFT_HANDS = [(t - 10, True) for t in range(13,21)]
@@ -294,6 +299,15 @@ def pair_name(c):
 def up_name(up):
     return 'A' if up == 1 else str(up)
 
+SURRENDER_EV = as_pw(-1/2)
+
+def surrender_code(code, ev):
+    if not SURRENDER:
+        return code
+    out = choose(ev, SURRENDER_EV, code, PW(code.breaks, ['X' + v.lower() for v in code.values]))
+    assert not any(v in ('Xd', 'Xds') for v in out.values)
+    return out
+
 def strategy_code(hand, up):
     (total, soft) = hand
     stand = stand_pw(total, soft, up)
@@ -304,9 +318,10 @@ def strategy_code(hand, up):
 
 def pair_code(c, up):
     hand = (2 * c, c == 1)
-    return choose(split_ev(c, up), best_ev(hand[0], hand[1], up), 'P', strategy_code(hand, up))
+    (split, no_split) = (split_ev(c, up), best_ev(hand[0], hand[1], up))
+    return surrender_code(choose(split, no_split, 'P', strategy_code(hand, up)), pw_max(split, no_split))
 
-rows = [(hand_name(hand), {up: strategy_code(hand, up) for up in UPS}) for hand in HARD_HANDS + SOFT_HANDS] + \
+rows = [(hand_name(hand), {up: surrender_code(strategy_code(hand, up), best_ev(hand[0], hand[1], up)) for up in UPS}) for hand in HARD_HANDS + SOFT_HANDS] + \
        [(pair_name(c), {up: pair_code(c, up) for up in UPS}) for c in [1] + list(range(10,1,-1))]
 
 print('Hi-Lo true count x, from %s to %s' % (XMIN, XMAX))
@@ -338,7 +353,7 @@ def hand_ev(c1, c2, pair, up):
     ev = best_ev(c1 + c2, c1 == 1 or c2 == 1, up)
     if pair:
         ev = pw_max(ev, split_ev(c1, up))
-    return ev
+    return pw_max(ev, SURRENDER_EV) if SURRENDER else ev
 
 def game_ev():
     ev = as_pw(0)
@@ -361,7 +376,7 @@ def game_ev():
 overall_ev = game_ev()
 
 print()
-print('Overall expected value of the game, % of the initial bet')
+print('Overall expected value of the game, %% of the initial bet%s' % (', with surrender' if SURRENDER else ''))
 for x0 in range(XMIN, XMAX + 1):
     print('  x = %+3d   %+8.4f%%' % (x0, float(100 * overall_ev.at(x0)(x0))))
 
