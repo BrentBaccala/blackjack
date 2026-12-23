@@ -712,7 +712,7 @@ for (D, nmax, xstep, ystep, label_n, title) in [(1, 52, 13, 1, 36, '1 deck, full
                                                 (6, 234, 52, 4, None, '6 decks, 75% penetration'),
                                                 (8, 312, 52, 4, None, '8 decks, 75% penetration')]:
     svg.append('<text x="%d" y="%d" font-size="13" font-weight="bold">%s</text>' % (side_x, sy, title))
-    dp = Panel(side_x + 40, sy + 9, 260, 200)
+    dp = Panel(side_x + 40, sy + 9, 260, 192)
     density_chart(svg, dp, D, nmax, xstep, ystep, label_n)
     sy = dp.y0 + dp.h + 52
 # colour key
@@ -731,7 +731,7 @@ sy += 42
 
 # at the head of the side column the freesoft.org logo, its text baseline (and
 # so the right tip of the scrub) level with the top of the first row of
-# squares; at the foot a QR code for the source URL and the URL under it, its
+# squares; at the foot "Learn To Play", a QR code for the source URL and the URL under it, its
 # baseline level with the bottom of the last row
 import base64
 import subprocess
@@ -765,7 +765,10 @@ svg.append('<path fill="#000" d="%s"/>' % ''.join(
     for (r, row) in enumerate(qr) for (c, ch) in enumerate(row) if ch == '#'))
 svg.append('<text x="%.1f" y="%d" font-size="12" font-family="Liberation Mono, Courier New, monospace" text-anchor="middle">%s</text>'
            % (qx + qsize / 2, qy + qsize + 15, args.source))
-assert qy - sy >= 20, 'no room for the QR code'
+# its title, like the other subtitles; sy is 5 px below the last line of text
+QR_TITLE = qy - 12
+assert QR_TITLE - (sy - 5) >= HEAD_GAP - 2, 'no room for the QR code: %.1f px' % (QR_TITLE - sy + 5)
+svg.append('<text x="%d" y="%d" font-size="15" font-weight="bold">Learn To Play</text>' % (side_x, QR_TITLE))
 svg.append('</svg>')
 
 with open(args.out, 'w') as fh:
