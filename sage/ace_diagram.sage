@@ -26,7 +26,7 @@ parser.add_argument('--out', help='SVG file to write (default ace_strategy_<rule
 parser.add_argument('--samples', type=int, default=640,
                     help='points per boundary curve over the y-range shown (default 640)')
 parser.add_argument('--xrange', default='-5,5', help='Hi-Lo true count range shown (default -5,5)')
-parser.add_argument('--yrange', default='0,10', help='ace density range shown (default 0,10)')
+parser.add_argument('--yrange', default='2,6', help='ace density range shown (default 2,6, with the full deck\'s 4 in the middle)')
 parser.add_argument('--no-surrender', action='store_true',
                     help='draw the game without late surrender (default out file: ace_strategy_<rule>_nosurrender.svg)')
 parser.add_argument('--jobs', type=int, default=os.cpu_count(), help='processes, 4 at most (default: all CPUs)')
@@ -393,7 +393,7 @@ def draw_regions(panel, groups, svg, colors=COLORS):
 
 def guides(panel, svg):
     # the axes x = 0 and y = 4, drawn as white dots: along x = 0 a dot at
-    # each whole ace density strictly inside the square (1 to 9), along y = 4
+    # each whole ace density strictly inside the square (3, 4 and 5), along y = 4
     # a dot at each integer Hi-Lo count; the same on every square whatever
     # its size.  Then the frame.
     r = max(0.6, panel.w / 160)
