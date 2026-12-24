@@ -70,7 +70,6 @@ label.check input { width: 24px; height: 24px; accent-color: var(--gold); }
 .seats-cfg button:focus-visible { outline: 2px solid #fff; }
 .seats-help { margin: 8px 0 0; font-size: .85rem; opacity: .75; line-height: 1.35; }
 .seats-hint { margin: 6px 0 0; color: #ff9b9b; font-weight: 600; }
-.big.secondary { background: rgba(0,0,0,.3); color: var(--ink); }
 .rules { margin-top: 22px; opacity: .9; }
 .rules summary { cursor: pointer; font-weight: 600; }
 .rules li { margin: 6px 0; line-height: 1.35; }
@@ -230,16 +229,14 @@ body.seated #dealer-area { --cw: min(18vw, 84px); }
 .btnrow button.right { background: var(--good); color: #fff; }
 .btnrow button.wrong { background: var(--bad); color: #fff; }
 
-/* summary */
-.summary { padding: 20px 6px calc(24px + env(safe-area-inset-bottom)); overflow-y: auto; height: 100%; }
-.summary h1 { margin: 0 0 8px; }
-.summary table { width: 100%; border-collapse: collapse; font-size: 1.2rem; margin: 16px 0; }
-.summary th, .summary td { padding: 10px 6px; text-align: center; border-bottom: 1px solid rgba(255,255,255,.2); }
-.summary tbody th { text-align: left; font-weight: 600; }
-.summary h2 { font-size: 1.15rem; margin: 18px 0 6px; }
-.mistakes { padding-left: 20px; line-height: 1.4; }
-.mistakes li { margin: 6px 0; }
-.sumbtns { display: grid; gap: 10px; margin-top: 20px; }
+/* end-of-shoe summary: the last block of the history */
+.fb.summary { font-weight: 400; border-top: 2px solid var(--gold); margin-top: 8px; padding-top: 6px; }
+.sumtitle { font-size: 1.15rem; font-weight: 700; color: var(--gold); margin-bottom: 2px; }
+.sumhead { font-weight: 700; }
+.summary table { border-collapse: collapse; margin: 6px 0; }
+.summary th, .summary td { padding: 1px 14px 1px 0; text-align: right; font-variant-numeric: tabular-nums; }
+.summary th { text-align: left; font-weight: 600; }
+.mistakes { margin: 2px 0; padding-left: 20px; }
 
 /* ---------------- basic-strategy chart ---------------- */
 /* The chart fills the whole screen; rows and columns share it evenly. */

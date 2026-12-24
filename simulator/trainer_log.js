@@ -57,7 +57,8 @@ async function play({ decks, players, h17, multi }) {
 
   const opts = { decks: multi ? Math.max(4, decks) : decks, h17 };
   const NAME = { H: 'Hit', S: 'Stand', D: 'Double', P: 'Split' };
-  while (!ids.again) {                     // the summary's button: the shoe is over
+  const over = () => S.log.some(e => e.summary);
+  while (!over()) {
     const c = byId('controls');
     const row = c.kids[c.kids.length - 1];
     if (row && row.kids.length) {
@@ -72,7 +73,7 @@ async function play({ decks, players, h17, multi }) {
     }
     await new Promise(setImmediate);
   }
-  const log = S.log.filter(e => !/^Count/.test(e.text || ''))
+  const log = S.log.filter(e => !e.summary && !/^Count/.test(e.text || ''))
     .map(e => (e.hand ? 'Round ' + e.hand : e.score || (e.ok ? '' : 'WRONG ') + e.text));
   return { shoes, log };
 }

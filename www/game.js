@@ -93,7 +93,7 @@
     hands: [],              // every hand on the table, in playing order: {seat, cards, ...}
     active: 0,              // index into hands
     busy: false,
-    log: [],                // feedback history: {ok, text} or {hand: n}
+    log: [],                // feedback history: {ok, text}, {hand: n}, {score} or {summary}
     stats: { seen: [0, 0], rc: [0, 0], aces: [0, 0], bs: [0, 0],     // [right, wrong]
              rseen: [0, 0], rrc: [0, 0], races: [0, 0],
              bet: [0, 0], ins: [0, 0] },
@@ -227,7 +227,7 @@
   if (!HUMAN_SEATS) $('player-area').querySelector('.label').textContent = 'Machine';
   if (SEATED) {
     document.body.classList.add('seated');
-    window.addEventListener('resize', () => { if ($('dealer-hand')) render(); });
+    window.addEventListener('resize', render);
   }
 
   // Feedback history, in a scrollable box.  Newest entries sit at the bottom,
@@ -236,7 +236,6 @@
   let followLog = true, logHeight = 0;
   function pinLog() {
     const f = $('feedback');
-    if (!f) return;                    // the summary has replaced the table
     logHeight = f.clientHeight;
     if (followLog) f.scrollTop = f.scrollHeight;
   }
@@ -257,6 +256,7 @@
   function renderFeedback() {
     const box = $('feedback'), top = box.scrollTop;
     box.replaceChildren(...S.log.map(e => {
+      if (e.summary) return summaryBlock();
       const d = document.createElement('div');
       if (e.hand) {
         d.className = 'fb sep';
@@ -601,37 +601,54 @@
   }
 
   // ---------- summary ----------
+  // The end of the shoe: the results go into the history as its last block, so
+  // the whole shoe can still be scrolled back through.
   function summary() {
-    const app = $('app');
-    const pct = ([r, w]) => (r + w ? Math.round(100 * r / (r + w)) + '%' : '–');
-    const row = (name, s) =>
-      '<tr><th>' + name + '</th><td class="good">' + s[0] + '</td><td class="bad">' + s[1] +
-      '</td><td>' + pct(s) + '</td></tr>';
-    let html =
-      '<div class="summary">' +
-      '<h1>Shoe complete</h1>' +
-      '<p>' + DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' + S.handNo + (S.handNo === 1 ? ' round, ' : ' rounds, ') +
-      (SEATED ? 'table ' + SEATS + ', ' : '') +
+    S.log.push({ summary: true });
+    renderFeedback();
+    setControls([{ label: 'Deal another shoe', onClick: () => location.reload() }]);
+  }
+
+  function summaryBlock() {
+    const add = (parent, tag, cls, text) => {
+      const el = document.createElement(tag);
+      el.className = cls;
+      if (text !== undefined) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    const box = document.createElement('div');
+    box.className = 'fb summary';
+    add(box, 'div', 'sumtitle', 'Shoe Complete');
+    add(box, 'div', '', DECKS + (DECKS === 1 ? ' deck' : ' decks') + ', ' +
+      S.handNo + (S.handNo === 1 ? ' round, ' : ' rounds, ') + (SEATED ? 'table ' + SEATS + ', ' : '') +
       S.seen + ' cards seen' + (TRACK_ACES ? ', ' + S.aces + (S.aces === 1 ? ' ace' : ' aces') : '') +
-      '. Final running count ' + fmtSigned(S.rc) + '.</p>' +
-      '<table><thead><tr><th></th><th>✓</th><th>✗</th><th></th></tr></thead><tbody>' +
-      (QUIZ_ROUND ? row('Cards this round', S.stats.rseen) + row('Count this round', S.stats.rrc) +
-                    row('Aces this round', S.stats.races) : '') +
-      (TRACK_SEEN ? row('Cards seen', S.stats.seen) : '') +
-      row('Running count', S.stats.rc) +
-      (TRACK_ACES ? row('Aces seen', S.stats.aces) : '') +
-      (GRADE_PLAY ? row('Strategy', S.stats.bs) : '') +
-      (ASK_BET ? row('Bet', S.stats.bet) : '') +
-      (ASK_INSURANCE ? row('Insurance', S.stats.ins) : '') +
-      '</tbody></table>';
-    if (GRADE_PLAY && S.mistakes.length) {
-      html += '<h2>Strategy mistakes</h2><ul class="mistakes">' +
-        S.mistakes.map(m => '<li>' + m + '</li>').join('') + '</ul>';
+      '. Final running count ' + fmtSigned(S.rc) + '.');
+    const table = add(box, 'table', '');
+    const row = (name, [right, wrong]) => {
+      const tr = add(table, 'tr', '');
+      add(tr, 'th', '', name);
+      add(tr, 'td', 'good', '\u2713 ' + right);
+      add(tr, 'td', 'bad', '\u2717 ' + wrong);
+      add(tr, 'td', '', right + wrong ? Math.round(100 * right / (right + wrong)) + '%' : '\u2013');
+    };
+    if (QUIZ_ROUND) {
+      row('Cards this round', S.stats.rseen);
+      row('Count this round', S.stats.rrc);
+      row('Aces this round', S.stats.races);
     }
-    html += '<div class="sumbtns"><button type="button" class="big" id="again">Deal another shoe</button>' +
-      '<a class="big secondary" href="' + SETTINGS_URL + '">Settings</a></div></div>';
-    app.innerHTML = html;
-    $('again').addEventListener('click', () => location.reload());
+    if (TRACK_SEEN) row('Cards seen', S.stats.seen);
+    row('Running count', S.stats.rc);
+    if (TRACK_ACES) row('Aces seen', S.stats.aces);
+    if (GRADE_PLAY) row('Strategy', S.stats.bs);
+    if (ASK_BET) row('Bet', S.stats.bet);
+    if (ASK_INSURANCE) row('Insurance', S.stats.ins);
+    if (GRADE_PLAY && S.mistakes.length) {
+      add(box, 'div', 'sumhead', 'Strategy mistakes');
+      const ul = add(box, 'ul', 'mistakes');
+      for (const m of S.mistakes) add(ul, 'li', '', m);
+    }
+    return box;
   }
 
   // ---------- go ----------

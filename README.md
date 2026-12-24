@@ -94,7 +94,8 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
     With "Query user for round score" also on, it gets two lines, the round score and the running score:
     `Round: 5-plus-1-and-none` and `Running: 31-minus-2-and-3`.
 - When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
-  After that hand's quizzes the session ends with a summary. A new round is dealt whenever the shoe isn't empty
+  After that hand's quizzes the session ends with a summary: a "Shoe Complete" block at the end of the history,
+  which can still be scrolled back through, and a "Deal another shoe" button in place of the action buttons. A new round is dealt whenever the shoe isn't empty
   (no cut card), so with several seats the last round usually finishes from a fresh shoe.
 
 ## Bet and insurance
@@ -119,7 +120,7 @@ Two optional yes/no prompts, graded against the two large graphs on the Advanced
 ## Basic strategy
 
 The tables are the standard total-dependent charts. Composition-dependent exceptions are not modelled.
-During play the history, in a scrollable box under the cards (the whole shoe is kept; it follows the newest line unless you scroll up to read), shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
+During play the history, in a scrollable box under the cards (the whole shoe is kept; it follows the newest line unless you scroll up to read), shows ✓/✗ and the action taken (plus "; should have X" when wrong), count answers show just the label when right and the correct value when wrong. The end-of-shoe summary, the history's last block, lists each strategy mistake with the situation and the correct play (from `describe()` in `game.js`).
 
 ## Tests
 
