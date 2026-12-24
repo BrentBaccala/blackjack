@@ -95,7 +95,7 @@ between seats in proportion to their hands (`seatCardWidth()`), so five seats wi
     `Round: 5-plus-1-and-none` and `Running: 31-minus-2-and-3`.
 - When the shoe runs out mid-hand, a fresh shoe is shuffled in to finish that hand and the counts keep going.
   After that hand's quizzes the session ends with a summary: a "Shoe Complete" block at the end of the history,
-  which can still be scrolled back through, and a "Deal another shoe" button in place of the action buttons. A new round is dealt whenever the shoe isn't empty
+  which can still be scrolled back through, with the table cleared and a "Deal another shoe" button in place of the action buttons. A new round is dealt whenever the shoe isn't empty
   (no cut card), so with several seats the last round usually finishes from a fresh shoe.
 
 ## Bet and insurance

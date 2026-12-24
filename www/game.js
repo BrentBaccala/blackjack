@@ -304,15 +304,20 @@
   const seatHands = h => S.hands.filter(x => x.seat === h.seat).length;
   const seatTag = h => (HUMAN_SEATS > 1 ? 'Seat ' + (h.seat + 1) : '');
 
-  async function newHand() {
-    S.handNo++;
+  // Take all the cards away: one empty hand per occupied seat, in playing
+  // order (rightmost seat first).
+  function clearTable() {
     S.dealer = [];
     S.dealerGone = false;
-    S.round = { seen: 0, rc: 0, aces: 0 };
     S.active = -1;            // no hand is highlighted until play starts
-    S.log.push({ hand: S.handNo });
-    // One hand per occupied seat, in playing order (rightmost seat first).
     S.hands = T.dealOrder(SEATS).map(seat => newHandObj(seat, false, false));
+  }
+
+  async function newHand() {
+    S.handNo++;
+    clearTable();
+    S.round = { seen: 0, rc: 0, aces: 0 };
+    S.log.push({ hand: S.handNo });
     const bySeat = {};
     for (const h of S.hands) bySeat[h.seat] = h;
     if (ASK_BET) {
@@ -602,10 +607,11 @@
 
   // ---------- summary ----------
   // The end of the shoe: the results go into the history as its last block, so
-  // the whole shoe can still be scrolled back through.
+  // the whole shoe can still be scrolled back through, under an empty table.
   function summary() {
     S.log.push({ summary: true });
-    renderFeedback();
+    clearTable();
+    render();
     setControls([{ label: 'Deal another shoe', onClick: () => location.reload() }]);
   }
 
